@@ -39,6 +39,7 @@ from api.models import (
 from commands.source_commands import SourceProcessingInput
 from open_notebook.config import UPLOADS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.domain.notebook import (
     PLACEHOLDER_SOURCE_TITLE,
     Asset,
@@ -52,6 +53,7 @@ from open_notebook.exceptions import (
     OpenNotebookError,
     UnsupportedTypeException,
 )
+from open_notebook.nimi.pictures import PICTURE_TYPES
 from open_notebook.utils.url_validation import validate_url
 
 router = APIRouter()
@@ -77,6 +79,11 @@ async def _assert_file_supported(file_path: str) -> None:
         return
 
     if not support.supported:
+        if (
+            support.identified_type in PICTURE_TYPES
+            and (await ContentSettings.get_instance()).docling_vision
+        ):
+            return
         detail = support.reason or "Unsupported file type"
         if support.identified_type:
             detail = f"{detail} (detected type: {support.identified_type})"

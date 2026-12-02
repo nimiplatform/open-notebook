@@ -24,12 +24,35 @@ export async function notebookAI(
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid notebook callback');
   const fields: Record<string, readonly string[]> = {
     'research.complete': ['messages', 'maxTokens', 'temperature', 'responseFormat'],
+    'sources.describePicture': ['image', 'prompt'],
     'sources.embed': ['texts', 'purpose'],
     'sources.transcribe': ['audio', 'language'],
     'podcast.speak': ['text', 'voice', 'language'],
   };
   const allowed = fields[operation];
   if (!allowed || Object.keys(data).some(key => !allowed.includes(key))) throw new Error('Invalid notebook callback fields');
+  if (operation === 'sources.describePicture') {
+    if (typeof data.image !== 'string' || !data.image || data.image.length > 24 * 1024 * 1024 || typeof data.prompt !== 'string' || !data.prompt.trim()) {
+      throw new Error('Invalid source picture description request');
+    }
+    const bytes = Buffer.from(data.image, 'base64');
+    if (bytes.toString('base64') !== data.image || !bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+      throw new Error('Invalid source picture encoding');
+    }
+    const artifact = await services.ai.artifacts.upload({ bytes, mimeType: 'image/png' });
+    signal.throwIfAborted();
+    const result = await services.ai.scenario.execute({ type: 'text-generate', messages: [{
+      role: 'user', text: '', parts: [
+        { type: 'text', text: data.prompt },
+        { type: 'artifact-ref', artifactId: artifact.artifactId, mediaType: 'image/png' },
+      ],
+    }] }, { signal });
+    signal.throwIfAborted();
+    if (result.output.type !== 'text-generate' || result.output.finishReason !== 'stop') throw new Error('Source picture description did not complete');
+    const text = result.output.items.filter(item => item.type === 'text').map(item => item.text).join('');
+    if (!text.trim()) throw new Error('Source picture has no completed description');
+    return { text };
+  }
   if (operation === 'research.complete') {
     if (!Array.isArray(data.messages) || data.messages.length > 500) throw new Error('Invalid research messages');
     const messages = (data.messages as NimiLocalAppTextTurnInput['messages']).map(message => ({ ...message,

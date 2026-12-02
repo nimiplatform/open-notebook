@@ -587,59 +587,6 @@ class TestContentProcessDeleteSource:
         assert config.docling_formulas is True
         assert config.docling_vision is True
 
-    @pytest.mark.asyncio
-    @patch("open_notebook.graphs.source.ContentSettings")
-    @patch("open_notebook.graphs.source.engine_runtime_missing", return_value=None)
-    @patch("open_notebook.graphs.source.extract_content")
-    async def test_docling_vision_endpoint_env_reaches_config(
-        self,
-        mock_extract,
-        _mock_runtime,
-        mock_settings,
-        monkeypatch,
-    ):
-        """The CCORE_DOCLING_VISION_* worker variables (#1478) still apply when
-        content_process builds ContentCoreConfig with its own overrides."""
-        from content_core.common import ExtractionOutput
-
-        from open_notebook.graphs.source import SourceState, content_process
-
-        monkeypatch.setenv(
-            "CCORE_DOCLING_VISION_URL", "http://vlm.local:8000/v1/chat/completions"
-        )
-        monkeypatch.setenv("CCORE_DOCLING_VISION_MODEL", "qwen2.5-vl-7b")
-        monkeypatch.setenv("CCORE_DOCLING_VISION_API_KEY", "test-key")
-
-        mock_settings.get_instance = AsyncMock(
-            return_value=MagicMock(
-                youtube_preferred_languages=None,
-                default_content_processing_engine_url=None,
-                default_content_processing_engine_doc="docling",
-                docling_ocr=None,
-                docling_formulas=None,
-                docling_vision=True,
-                docling_vision_url=None,
-                docling_vision_model=None,
-                docling_vision_prompt=None,
-            )
-        )
-        mock_extract.return_value = ExtractionOutput(title="T", content="body")
-
-        state = {
-            "source_id": "source:123",
-            "content_state": {"url": "https://example.com"},
-            "embed": False,
-            "apply_transformations": [],
-        }
-
-        await content_process(cast(SourceState, state))
-
-        config = mock_extract.await_args.kwargs["config"]
-        assert config.docling_vision is True
-        assert config.docling_vision_url == "http://vlm.local:8000/v1/chat/completions"
-        assert config.docling_vision_model == "qwen2.5-vl-7b"
-        assert config.docling_vision_api_key == "test-key"
-
     @staticmethod
     async def _config_with_vision_settings(**vision_settings):
         """Run content_process with Docling vision on and the given vision
@@ -684,134 +631,16 @@ class TestContentProcessDeleteSource:
         return mock_extract.await_args.kwargs["config"]
 
     @pytest.mark.asyncio
-    async def test_docling_vision_settings_override_env(self, monkeypatch):
-        """Vision endpoint fields saved in Settings (#1561) reach
-        ContentCoreConfig and win over the CCORE_DOCLING_VISION_* variables,
-        while the API key still comes from its env var."""
-        monkeypatch.setenv("CCORE_DOCLING_VISION_URL", "http://env.local/v1")
-        monkeypatch.setenv("CCORE_DOCLING_VISION_MODEL", "env-model")
-        monkeypatch.setenv("CCORE_DOCLING_VISION_API_KEY", "test-key")
-
-        config = await self._config_with_vision_settings(
-            docling_vision_url=" http://192.168.1.20:1234/v1/chat/completions ",
-            docling_vision_model="qwen2.5-vl-7b",
-            docling_vision_prompt="Describe the chart.",
-        )
-
-        assert (
-            config.docling_vision_url == "http://192.168.1.20:1234/v1/chat/completions"
-        )
-        assert config.docling_vision_model == "qwen2.5-vl-7b"
-        assert config.docling_vision_prompt == "Describe the chart."
-        assert config.docling_vision_api_key == "test-key"
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("blank", [None, "", "   "])
-    async def test_blank_docling_vision_settings_keep_env(self, blank, monkeypatch):
-        """Empty vision endpoint fields are not passed to content-core, so the
-        CCORE_DOCLING_VISION_* worker variables keep applying (#1561)."""
-        monkeypatch.setenv("CCORE_DOCLING_VISION_URL", "http://env.local/v1")
-        monkeypatch.setenv("CCORE_DOCLING_VISION_MODEL", "env-model")
-        monkeypatch.setenv("CCORE_DOCLING_VISION_PROMPT", "env prompt")
-
-        config = await self._config_with_vision_settings(
-            docling_vision_url=blank,
-            docling_vision_model=blank,
-            docling_vision_prompt=blank,
-        )
-
-        assert config.docling_vision_url == "http://env.local/v1"
-        assert config.docling_vision_model == "env-model"
-        assert config.docling_vision_prompt == "env prompt"
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize(
-        "blank_field",
-        ["docling_vision_url", "docling_vision_model", "docling_vision_prompt"],
-    )
-    async def test_each_blank_docling_vision_setting_keeps_its_env(
-        self, blank_field, monkeypatch
-    ):
-        """Each field falls back on its own: an empty one leaves its
-        CCORE_DOCLING_VISION_* variable in effect while the other two still
-        come from Settings (#1561)."""
-        env = {
-            "docling_vision_url": "http://env.local/v1",
-            "docling_vision_model": "env-model",
-            "docling_vision_prompt": "env prompt",
-        }
-        stored = {
-            "docling_vision_url": "http://192.168.1.20:1234/v1/chat/completions",
-            "docling_vision_model": "qwen2.5-vl-7b",
-            "docling_vision_prompt": "Describe the chart.",
-        }
-        for field, value in env.items():
-            monkeypatch.setenv(f"CCORE_{field.upper()}", value)
-
-        config = await self._config_with_vision_settings(**{**stored, blank_field: ""})
-
-        for field in stored:
-            expected = env[field] if field == blank_field else stored[field]
-            assert getattr(config, field) == expected
-
-    @pytest.mark.asyncio
-    async def test_docling_vision_settings_unused_while_vision_off(self, monkeypatch):
-        """With image description off, the stored endpoint is neither passed
-        to content-core nor re-validated, so other extractions do no DNS
-        lookup for it."""
-        for field in ("URL", "MODEL", "PROMPT"):
-            monkeypatch.delenv(f"CCORE_DOCLING_VISION_{field}", raising=False)
-
-        with patch(
-            "open_notebook.graphs.source.validate_url", new_callable=AsyncMock
-        ) as mock_validate:
-            config = await self._config_with_vision_settings(
-                docling_vision=False,
-                docling_vision_url="http://192.168.1.20:1234/v1/chat/completions",
-                docling_vision_model="qwen2.5-vl-7b",
-                docling_vision_prompt="Describe the chart.",
-            )
-
-        checked = [call.args[1] for call in mock_validate.await_args_list]
-        assert "docling_vision" not in checked
-        assert config.docling_vision is False
-        assert config.docling_vision_url is None
-        assert config.docling_vision_model is None
-        assert config.docling_vision_prompt is None
-
-    @pytest.mark.asyncio
-    async def test_unsafe_docling_vision_url_is_not_used(self, monkeypatch):
-        """A stored vision URL that fails validate_url() at extraction time
-        (e.g. it now points at a cloud metadata address) is dropped instead of
-        receiving document images."""
-        monkeypatch.delenv("CCORE_DOCLING_VISION_URL", raising=False)
-
-        config = await self._config_with_vision_settings(
-            docling_vision_url="http://169.254.169.254/latest/meta-data/",
-        )
-
-        assert config.docling_vision_url is None
-        assert config.docling_vision is True
-
-    @pytest.mark.asyncio
-    async def test_unsafe_docling_vision_url_falls_back_to_env_as_a_whole(
+    async def test_retired_vision_endpoints_never_reach_the_extractor(
         self, monkeypatch
     ):
-        """When the stored URL is dropped, the stored model and prompt go with
-        it, so the worker's endpoint gets its own model name, not ours."""
-        monkeypatch.setenv("CCORE_DOCLING_VISION_URL", "http://env.local/v1")
-        monkeypatch.setenv("CCORE_DOCLING_VISION_MODEL", "env-model")
-        monkeypatch.delenv("CCORE_DOCLING_VISION_PROMPT", raising=False)
-
+        monkeypatch.setenv("CCORE_DOCLING_VISION_URL", "http://unused.invalid")
         config = await self._config_with_vision_settings(
-            docling_vision_url="http://169.254.169.254/latest/meta-data/",
-            docling_vision_model="qwen2.5-vl-7b",
-            docling_vision_prompt="Describe the chart.",
+            docling_vision_url="http://old.invalid",
+            docling_vision_prompt="Read the chart",
         )
-
-        assert config.docling_vision_url == "http://env.local/v1"
-        assert config.docling_vision_model == "env-model"
-        assert config.docling_vision_prompt is None
+        assert config.docling_vision_url is None
+        assert config.docling_vision_prompt == "Read the chart"
 
     @pytest.mark.asyncio
     @patch("open_notebook.graphs.source.ContentSettings")

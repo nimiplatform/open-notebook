@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -27,8 +26,6 @@ const settingsSchema = z.object({
   docling_ocr: z.boolean().optional(),
   docling_formulas: z.boolean().optional(),
   docling_vision: z.boolean().optional(),
-  docling_vision_url: z.string().optional(),
-  docling_vision_model: z.string().optional(),
   docling_vision_prompt: z.string().optional(),
 })
 
@@ -73,12 +70,9 @@ export function SettingsForm() {
       docling_ocr: undefined,
       docling_formulas: undefined,
       docling_vision: undefined,
-      docling_vision_url: undefined,
-      docling_vision_model: undefined,
       docling_vision_prompt: undefined,
     }
   })
-  // The vision endpoint fields only matter while image description is on.
   const visionEnabled = watch('docling_vision') ?? false
 
 
@@ -96,8 +90,6 @@ export function SettingsForm() {
         docling_ocr: settings.docling_ocr ?? true,
         docling_formulas: settings.docling_formulas ?? false,
         docling_vision: settings.docling_vision ?? false,
-        docling_vision_url: settings.docling_vision_url ?? '',
-        docling_vision_model: settings.docling_vision_model ?? '',
         docling_vision_prompt: settings.docling_vision_prompt ?? '',
       }
       reset(formData)
@@ -224,7 +216,7 @@ export function SettingsForm() {
                     id="docling_vision"
                     checked={field.value ?? false}
                     onCheckedChange={field.onChange}
-                    disabled={field.disabled || isLoading || !doclingAvailable}
+                    disabled={field.disabled || isLoading}
                   />
                 )}
               />
@@ -234,35 +226,13 @@ export function SettingsForm() {
             {visionEnabled && (
               <div className="space-y-4 border-l pl-4 pt-2">
                 <div className="space-y-2">
-                  <Label htmlFor="docling_vision_url">{t('settings.visionUrl')}</Label>
-                  <Input
-                    id="docling_vision_url"
-                    type="url"
-                    autoComplete="off"
-                    disabled={isLoading || !doclingAvailable}
-                    {...register('docling_vision_url')}
-                  />
-                  <p className="text-sm text-muted-foreground">{t('settings.visionUrlHelp')}</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="docling_vision_model">{t('settings.visionModel')}</Label>
-                  <Input
-                    id="docling_vision_model"
-                    autoComplete="off"
-                    disabled={isLoading || !doclingAvailable}
-                    {...register('docling_vision_model')}
-                  />
-                  <p className="text-sm text-muted-foreground">{t('settings.visionModelHelp')}</p>
-                </div>
-                <div className="space-y-2">
                   <Label htmlFor="docling_vision_prompt">{t('settings.visionPrompt')}</Label>
                   <Textarea
                     id="docling_vision_prompt"
                     rows={3}
-                    disabled={isLoading || !doclingAvailable}
+                    disabled={isLoading}
                     {...register('docling_vision_prompt')}
                   />
-                  <p className="text-sm text-muted-foreground">{t('settings.visionPromptHelp')}</p>
                 </div>
               </div>
             )}

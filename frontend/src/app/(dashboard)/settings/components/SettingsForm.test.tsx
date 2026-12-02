@@ -134,7 +134,7 @@ describe('SettingsForm vision endpoint fields', () => {
     expect(screen.queryByLabelText('settings.visionPrompt')).not.toBeInTheDocument()
   })
 
-  it('shows the stored endpoint fields while image description is on', () => {
+  it('shows only the source description prompt while image description is on', () => {
     mockSettings({
       docling_vision: true,
       docling_vision_url: visionUrl,
@@ -143,22 +143,22 @@ describe('SettingsForm vision endpoint fields', () => {
     })
     render(<SettingsForm />)
 
-    expect(screen.getByLabelText('settings.visionUrl')).toHaveValue(visionUrl)
-    expect(screen.getByLabelText('settings.visionModel')).toHaveValue('qwen2.5-vl-7b')
+    expect(screen.queryByLabelText('settings.visionUrl')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('settings.visionModel')).not.toBeInTheDocument()
     // A null prompt (unset, env var applies) renders as an empty field.
     expect(screen.getByLabelText('settings.visionPrompt')).toHaveValue('')
   })
 
-  it('reveals the endpoint fields when image description is turned on', () => {
+  it('reveals the prompt when image description is turned on', () => {
     mockSettings({ docling_vision: false })
     render(<SettingsForm />)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'settings.visionEnabled' }))
 
-    expect(screen.getByLabelText('settings.visionUrl')).toBeInTheDocument()
+    expect(screen.getByLabelText('settings.visionPrompt')).toBeInTheDocument()
   })
 
-  it('submits the edited endpoint fields', async () => {
+  it('submits the edited prompt', async () => {
     const mutateAsync = vi.fn()
     ;(useUpdateSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       mutateAsync,
@@ -167,12 +167,6 @@ describe('SettingsForm vision endpoint fields', () => {
     mockSettings({ docling_vision: true })
     render(<SettingsForm />)
 
-    fireEvent.change(screen.getByLabelText('settings.visionUrl'), {
-      target: { value: visionUrl },
-    })
-    fireEvent.change(screen.getByLabelText('settings.visionModel'), {
-      target: { value: 'qwen2.5-vl-7b' },
-    })
     fireEvent.change(screen.getByLabelText('settings.visionPrompt'), {
       target: { value: 'Describe the chart.' },
     })
@@ -182,8 +176,6 @@ describe('SettingsForm vision endpoint fields', () => {
     expect(mutateAsync.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         docling_vision: true,
-        docling_vision_url: visionUrl,
-        docling_vision_model: 'qwen2.5-vl-7b',
         docling_vision_prompt: 'Describe the chart.',
       })
     )

@@ -35,36 +35,15 @@ class ContentSettings(RecordModel):
     )
     docling_vision: Optional[bool] = Field(
         False,
-        description=(
-            "Describe images and charts using a vision model when the Docling "
-            "engine handles a document. Significantly slower and may invoke a "
-            "vision model."
-        ),
+        description="Describe images and illustrated PDF pages with the configured Nimi research model.",
     )
-    # The vision endpoint fields map to content-core's docling_vision_* config.
-    # Unset (None) leaves the CCORE_DOCLING_VISION_* worker variables in effect.
-    # The API key is deliberately not stored here: settings are unencrypted, so
-    # it stays in CCORE_DOCLING_VISION_API_KEY.
-    docling_vision_url: Optional[str] = Field(
-        None,
-        description=(
-            "OpenAI-compatible chat completions URL that Docling sends images to "
-            "for description. Unset uses CCORE_DOCLING_VISION_URL."
-        ),
-    )
-    docling_vision_model: Optional[str] = Field(
-        None,
-        description=(
-            "Model name sent to the vision endpoint. Unset uses "
-            "CCORE_DOCLING_VISION_MODEL."
-        ),
-    )
+    # Retain existing stored values when another setting is updated. These
+    # retired endpoints are never exposed by the API or used for inference.
+    docling_vision_url: Optional[str] = None
+    docling_vision_model: Optional[str] = None
     docling_vision_prompt: Optional[str] = Field(
         None,
-        description=(
-            "Prompt for image descriptions. Unset uses CCORE_DOCLING_VISION_PROMPT "
-            "or Docling's default prompt."
-        ),
+        description="Optional instructions for the Nimi source picture description.",
     )
     youtube_preferred_languages: Optional[List[str]] = Field(
         ["en", "pt", "es", "de", "nl", "en-GB", "fr", "hi", "ja", "zh-CN", "zh-TW"],

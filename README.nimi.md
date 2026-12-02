@@ -2,7 +2,7 @@
 
 ## Upstream v1.16.0
 
-The Desktop fork includes lfnovo/open-notebook v1.16.0 (556f25b4ee6b84352105ab22d2cef45077a442db). This update adds named podcast downloads, accessible notebook card actions, source retry protection, and stable markdown rendering during chat. The existing Nimi schema already contains upstream migrations 26 through 28 as migrations 28 through 30. Desktop uses the protected notebook Host transport and the Kit-compatible react-i18next 17 peer.
+The Desktop fork includes lfnovo/open-notebook v1.16.0 (556f25b4ee6b84352105ab22d2cef45077a442db). This update adds named podcast downloads, accessible notebook card actions, source retry protection, and stable markdown rendering during chat. The existing Nimi schema already contains upstream migrations 26 through 28 as migrations 28 through 30. Desktop uses the protected notebook Host transport and the Kit-compatible react-i18next 17 peer. The optional picture setting describes local or linked images and illustrated PDF pages through Nimi artifact upload and the configured multimodal research model. Existing stored endpoint fields remain inert.
 
 This adaptation keeps the upstream Next.js research interface, FastAPI services,
 SurrealDB notebooks, LangGraph research and chat, transformations, sources and

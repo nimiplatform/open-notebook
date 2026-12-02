@@ -24,6 +24,7 @@ Open Notebook on Nimi is adapted from the open-source MIT-licensed [Open Noteboo
    - **Audio transcription** (`audio.transcribe`) — transcribing uploaded audio or media files into searchable source text.
    - **Podcast narration** (`audio.synthesize`) — synthesizing multi-speaker podcast audio clips.
 3. Create a notebook on **Notebooks**, then add web links, uploaded files, or text sources. Enable embedding when importing if you want semantic search.
+   To describe figures, turn on **Describe images and charts** in Settings. Imported images and illustrated PDF pages are sent to the research model you select in Nimi. Choose one that supports image input.
 4. Open the notebook to manage source context, ask questions, click citations to verify original text, and save answers to **Notes**.
 5. To produce a podcast, open **Podcasts**, set up at least one speaker profile (voices come from your active Nimi speech model) and episode profile, then generate an episode from your chosen sources.
 
