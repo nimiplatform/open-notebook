@@ -3,6 +3,6 @@ display_name: Open Notebook
 version: 1.15.2
 npm_package_name: open-notebook-nimi
 cargo_package_name: open-notebook-nimi-shell
-tauri_identifier: ai.nimi.apps.io.github.nimiplatform.open-notebook
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.open-notebook
 package_author: Luis Novo and Open Notebook contributors; Nimi adaptation contributors
 identity_role: scaffold-generated-authoring-input

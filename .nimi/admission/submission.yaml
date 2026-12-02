@@ -4,7 +4,7 @@ version: 1.15.2
 profile: standalone
 npm_package_name: open-notebook-nimi
 cargo_package_name: open-notebook-nimi-shell
-tauri_identifier: ai.nimi.apps.io.github.nimiplatform.open-notebook
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.open-notebook
 package_author: Luis Novo and Open Notebook contributors; Nimi adaptation contributors
 submission_role: developer-submitted-input
 capability_contract_refs:
