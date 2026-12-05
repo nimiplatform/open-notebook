@@ -13,6 +13,7 @@ describe('parseSourceReferences', () => {
   })
 
   it('keeps the insight alias', () => {
+    expect(parseSourceReferences('[insight:source_insight:q2]')[0]).toMatchObject({ type: 'source_insight', id: 'q2' })
     expect(parseSourceReferences('[insight:insight:q1]')[0]).toMatchObject({ type: 'source_insight', id: 'q1' })
   })
 })

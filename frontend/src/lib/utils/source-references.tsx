@@ -44,21 +44,13 @@ export interface ReferenceData {
  * @returns Array of parsed references
  */
 export function parseSourceReferences(text: string): ParsedReference[] {
-  // Match pattern: (source_insight|insight|note|source):alphanumeric_id
-  // This handles references both inside and outside brackets.
-  // `insight:` is accepted as an alias for `source_insight` — some models emit the
-  // short form — and normalized below so all downstream rendering (icon, link,
-  // click handler) treats it identically. Keep `source_insight` first in the
-  // alternation so it wins over the `insight` alias.
-  // A repeated prefix (`source:source:abc`, some models emit it) is skipped, so
-  // the id is `abc` and not `source`.
-  const pattern = /(source_insight|insight|note|source):(?:\1:)*([a-zA-Z0-9_]+)/g
+  // A model may repeat a typed record prefix, including the two spellings of an insight.
+  const pattern = /(?:(?:(?:source_)?insight:)+|(source|note):(?:\1:)*)([a-zA-Z0-9_]+)/g
   const matches: ParsedReference[] = []
 
   let match
   while ((match = pattern.exec(text)) !== null) {
-    const rawType = match[1]
-    const type = (rawType === 'insight' ? 'source_insight' : rawType) as ReferenceType
+    const type = (match[1] ?? 'source_insight') as ReferenceType
     const id = match[2]
 
     matches.push({
@@ -413,7 +405,7 @@ export function convertReferencesToCompactMarkdown(text: string, referencesLabel
 
   // Iterate through reference map in insertion order (Map preserves order)
   for (const [, refData] of referenceMap) {
-    const refListItem = `[${refData.number}] - [${refData.type}:${refData.id}](#ref-${refData.type}-${refData.id})`
+    const refListItem = `[${refData.number}](#ref-${refData.type}-${refData.id})`
     refListLines.push(refListItem)
   }
 

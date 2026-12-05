@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
 
 # Notebook models
@@ -342,6 +342,10 @@ def reject_nul_bytes(value: Any) -> Any:
 class AssetModel(BaseModel):
     file_path: Optional[str] = None
     url: Optional[str] = None
+
+    @field_serializer("file_path")
+    def public_filename(self, value: Optional[str]) -> Optional[str]:
+        return value.replace("\\", "/").rsplit("/", 1)[-1] if value else value
 
 
 class SourceCreate(BaseModel):

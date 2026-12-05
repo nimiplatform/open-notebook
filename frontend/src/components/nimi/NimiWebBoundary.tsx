@@ -2,11 +2,15 @@
 // @nimi-authority: rule.nimi.platform.ui-design-system.remote-app-session
 import { useEffect, useState } from 'react'
 import { createWebNimiAppSession, type NimiRemoteAppConfig } from '@nimiplatform/kit/auth/app/web'
-import { NimiAppSessionProvider, NimiAccountControl, NimiAppAccessGate } from '@nimiplatform/kit/auth/app'
+import { NimiAppSessionProvider, NimiAppAccessGate, type NimiAppScope } from '@nimiplatform/kit/auth/app'
 import { bindNotebookWebScope, connectNotebookWorkspace } from '@/lib/nimi/web-transport'
 import { setNotebookBackend } from '@/lib/nimi/client'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { WebWorkspaceScope } from './WebWorkspaceScope'
+import { queryClient } from '@/lib/api/query-client'
 import { Button } from '@/components/ui/button'
+
+const iconUrl = new URL('../../../../assets/app-icon.png', import.meta.url).href
 
 declare const __NIMI_APP_WEB_CONFIG__: NimiRemoteAppConfig | undefined
 
@@ -23,11 +27,14 @@ function getDocumentSession() {
   let bound: string | null = null
   active.subscribe(() => {
     const state = active.getSnapshot()
-    if (state.runtime.status === 'connected') {
-      if (bound && bound !== state.runtime.scope.viewKey) { window.location.replace('/'); return }
-      bound = state.runtime.scope.viewKey
-      bindNotebookWebScope(state.runtime.scope)
+    const identity = state.identity.status === 'signed-in' ? state.identity.viewKey : null
+    if (bound && bound !== identity) {
+      queryClient.clear()
+      setNotebookBackend('')
+      window.history.replaceState(null, '', window.location.pathname + '#/notebooks')
     }
+    bound = identity
+    bindNotebookWebScope(state.runtime.status === 'connected' ? state.runtime.scope : null)
   })
   // Kit owns pagehide disposal. React development effect replay must not
   // consume an OAuth callback twice or dispose the active document session.
@@ -40,27 +47,34 @@ export function NimiWebBoundary({ children }: { children: React.ReactNode }) {
     if (!documentStarted) { documentStarted = true; void session.start() }
   }, [session])
   return <NimiAppSessionProvider session={session}>
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex min-h-12 shrink-0 items-center justify-end gap-3 border-b px-3 py-2"><NimiAccountControl hideSignedOut language={language.startsWith('zh') ? 'zh' : 'en'} /></header>
-      <div className="min-h-0 flex-1 flex flex-col"><NimiAppAccessGate externalAccountControl title="Open Notebook" language={language.startsWith('zh') ? 'zh' : 'en'}>{() => <NotebookWorkspace>{children}</NotebookWorkspace>}</NimiAppAccessGate></div>
-    </div>
+    <NimiAppAccessGate retainWebView title="Open Notebook"
+      language={language.startsWith('zh') ? 'zh' : 'en'}
+      webApp={{ iconUrl, description: language.startsWith('zh') ? '打开电脑上的研究笔记本，整理资料，并通过引用核实回答。' : 'Open the research notebooks on your PC, collect sources, and check answers against their citations.', introductionUrl: '/apps/open-notebook' }}>
+      {view => <NotebookWorkspace scope={view.scope}>{children}</NotebookWorkspace>}
+    </NimiAppAccessGate>
   </NimiAppSessionProvider>
 }
-function NotebookWorkspace({ children }: { children: React.ReactNode }) {
+function NotebookWorkspace({ children, scope }: { children: React.ReactNode; scope: NimiAppScope | null }) {
   const { t } = useTranslation()
-  const [ready, setReady] = useState(false)
+  const [providerScope, setProviderScope] = useState<NimiAppScope | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    if (!scope) return
     let live = true
-    void connectNotebookWorkspace().then(() => { if (live) { setNotebookBackend(window.location.origin); setReady(true); setError('') } }, error => { if (live) setError(error instanceof Error ? error.message : String(error)) })
+    void connectNotebookWorkspace().then(() => { if (live) { setNotebookBackend(window.location.origin); setProviderScope(scope); setError('') } }, error => { if (live) setError(error instanceof Error ? error.message : String(error)) })
     return () => { live = false }
-  }, [attempt])
-  if (ready) return children
+  }, [attempt, scope])
+  const message = error === 'NOTEBOOK_PERMISSION_REQUIRED' ? t('nimi.webPermission') : error === 'NOTEBOOK_PC_APP_UNAVAILABLE' ? t('nimi.webUnavailable') : error
+  const retry = () => { setError(''); setAttempt(value => value + 1) }
+  if (providerScope) return <WebWorkspaceScope.Provider value={scope === providerScope ? scope : null}>
+    {scope && message && <div role="alert" className="flex items-center gap-3 p-3"><span>{message}</span><Button onClick={retry}>{t('common.retry')}</Button></div>}
+    {children}
+  </WebWorkspaceScope.Provider>
   return <main className="grid flex-1 place-items-center p-6"><section className="max-w-xl space-y-4">
     <h1 className="text-2xl font-semibold">{t('nimi.webWorkspace')}</h1>
     <p>{t('nimi.webConnect')}</p><p className="text-sm text-muted-foreground">{t('nimi.webStorage')}</p>
-    {error && <p role="alert" className="break-words text-sm">{error === 'NOTEBOOK_PERMISSION_REQUIRED' ? t('nimi.webPermission') : error === 'NOTEBOOK_PC_APP_UNAVAILABLE' ? t('nimi.webUnavailable') : error}</p>}
-    <Button onClick={() => { setError(''); setAttempt(value => value + 1) }}>{t('common.retry')}</Button>
+    {message && <p role="alert" className="break-words text-sm">{message}</p>}
+    <Button onClick={retry}>{t('common.retry')}</Button>
   </section></main>
 }

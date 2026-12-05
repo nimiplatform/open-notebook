@@ -449,9 +449,6 @@ function SourceDetailContentInner({
               placeholder={t('sources.titlePlaceholder')}
               emptyText={t('sources.untitledSource')}
             />
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
-              {t('sources.id')}: {source.id}
-            </p>
           </div>
           <div className="flex items-center gap-2">
             {getSourceIcon()}
@@ -773,6 +770,8 @@ function SourceDetailContentInner({
                       ) : null}
                     </div>
                   )}
+
+                  <p className="font-mono text-xs text-muted-foreground">{t('sources.id')}: {source.id}</p>
 
                   {source.topics && source.topics.length > 0 && (
                     <div>

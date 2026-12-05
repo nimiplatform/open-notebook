@@ -18,6 +18,15 @@ def client():
     return TestClient(app, headers={"X-Notebook-Process": "notebook-test-process"})
 
 
+@pytest.mark.parametrize("stored", ["/Users/research/private/field-notes.pdf", r"C:\Research\uploads\field-notes.pdf"])
+def test_public_source_metadata_shows_filename_without_pc_path(stored):
+    from api.models import AssetModel
+
+    asset = AssetModel(file_path=stored)
+    assert asset.model_dump()["file_path"] == "field-notes.pdf"
+    assert asset.file_path == stored
+
+
 class TestAsyncSourceAssetPersistence:
     """Tests for #627 - asset is persisted before async processing.
 

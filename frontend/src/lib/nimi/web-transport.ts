@@ -5,9 +5,8 @@ import { CHUNK_BYTES, NOTEBOOK_INTEGRATION_ID, findNotebookRoute, type NotebookR
 export const isNotebookWeb = process.env.NEXT_PUBLIC_NIMI_WEB === '1'
 let scope: NimiAppScope | null = null
 let targetRef: string | null = null
-/** A document binds once. A replacement scope requires a new document. */
-export function bindNotebookWebScope(value: NimiAppScope) {
-  if (scope && scope !== value) throw new Error('NOTEBOOK_DOCUMENT_SCOPE_CHANGED')
+export function bindNotebookWebScope(value: NimiAppScope | null) {
+  if (scope !== value) targetRef = null
   scope = value
 }
 function capturedScope() {

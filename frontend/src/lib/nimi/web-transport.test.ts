@@ -40,7 +40,8 @@ describe('Notebook Web public business transport', () => {
     await expect(transport.notebookFetch('http://127.0.0.1:8000/api/notes')).rejects.toThrow('NOTEBOOK_OPERATION_UNAVAILABLE')
     controller.abort()
     await expect(transport.notebookFetch(`${location.origin}/api/notes`)).rejects.toThrow('NOTEBOOK_SESSION_ENDED')
-    expect(() => transport.bindNotebookWebScope({ ...scope, signal: new AbortController().signal, viewKey: 'scope-b' })).toThrow('NOTEBOOK_DOCUMENT_SCOPE_CHANGED')
+    transport.bindNotebookWebScope({ ...scope, signal: new AbortController().signal, viewKey: 'scope-b' })
+    await expect(transport.notebookFetch(`${location.origin}/api/notes`)).rejects.toThrow('NOTEBOOK_PC_APP_UNAVAILABLE')
     expect(requests).toHaveLength(0)
   })
 

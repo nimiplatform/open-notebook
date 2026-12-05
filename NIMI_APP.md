@@ -38,7 +38,7 @@ The hosted Web edition at [open-notebook.nimi.xyz](https://open-notebook.nimi.xy
 
 - **PC requirement**: Keep **Nimi Desktop** and **Open Notebook `1.15.1` or newer** running on your host PC (`1.14.7` and earlier do not expose the workspace Integration surface required by the Web companion).
 - **First-time setup**: Sign in on the Web app with your Nimi account, confirm the Web source once in **Nimi Home** on your PC, and approve the **Open Notebook on this PC** workspace Integration permission.
-- **Models & session behavior**: All AI execution and model settings remain owned by the PC app's **Models** page. The Web app keeps credentials only in page memory, so reloading the page or reopening a deep link (`#/notebooks/...`) returns to the official sign-in flow before restoring the notebook route; unsaved browser edits are not preserved across reloads.
+- **Models and sign-in**. The Models page selects the same account-scoped configuration used by the notebook on your PC. Refresh restores your signed-in session. During a temporary disconnect you can keep writing a chat draft and send it after reconnecting. Sign out to close the workspace on this browser.
 
 ---
 

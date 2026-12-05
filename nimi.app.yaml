@@ -1,7 +1,7 @@
 app_id: io.github.nimiplatform.open-notebook
 public_slug: open-notebook
 display_name: Open Notebook
-version: 1.15.2
+version: 1.15.3-nimi.1
 profile: standalone
 manifest_role: submitted-input
 app_access:
@@ -72,87 +72,132 @@ metadata:
   homepage_url: https://github.com/nimiplatform/open-notebook
   support_url: https://github.com/nimiplatform/open-notebook/issues
   storefront:
-    category: research-learning
+    schema_version: 2
     default_locale: en
+    primary_genre: research-learning
+    secondary_genres: []
+    tag_ids:
+      - research
+      - notes
+      - audio
+    brand:
+      accent_color: "#28695b"
+      surface_tone: light
     locales:
       en:
-        tags:
-          - Research Workspace
-          - Cited Q&A
-          - Semantic Search
-          - Research Podcasts
-          - Local-First
+        display_name: Open Notebook
+        tagline: Ask questions about the sources you collect.
+        summary: Collect papers, field figures and notes in a PC notebook. Ask questions with citations, search across sources or turn selected material into a spoken briefing. Open the same workspace in your browser.
         highlights:
-          - title: Grounded Q&A with Clickable Citations
-            description: Ask questions across your PDFs, web pages, text, and audio transcripts, then click inline citations to inspect the exact original source and insights.
-          - title: Cross-Notebook Semantic & Text Search
-            description: Index sources into a Runtime-managed vector space for grouped semantic search, keyword lookup, and multi-stage Ask synthesis across notebooks.
-          - title: Multi-Speaker Research Podcasts
-            description: Turn selected sources and notes into structured multi-speaker outlines and downloadable MP3 episodes using voices from your Nimi speech model.
-          - title: Private PC Storage & Browser Companion
-            description: Keep notebooks, files, and podcasts in your PC workspace while choosing on-device or cloud models in Nimi, or connect remotely via the hosted Web app.
+          - id: figures
+            title: Read source figures
+            description: Import a figure and read its labels, quantities and trends with your chosen image-capable model.
+            showcase_id: web-field-notes
+          - id: grounded
+            title: Trace an answer
+            description: Follow inline citations to the original material and save useful answers as notes.
+            showcase_id: citation
+          - id: audio
+            title: Produce a research podcast
+            description: Turn selected sources into a briefing with multiple speakers and export the audio.
+            showcase_id: podcasts
       zh:
         display_name: Open Notebook
-        summary: 注重隐私的个人研究工作区：整理 PDF、网页与音频资料，结合可点击出处引用开展问答与语义检索，并将研究内容合成为多发言人播客。
-        introduction: NIMI_APP.zh.md
-        tags:
-          - 研究工作区
-          - 引用问答
-          - 语义检索
-          - 研究播客
-          - 本地优先
+        tagline: 整理研究资料，带着问题查找原文。
+        summary: 把论文、图表和笔记收进电脑上的研究笔记本。在网页或桌面核对带引用的回答、跨资料检索，或将选定资料制成播客。
         highlights:
-          - title: 基于原资料的可溯源引用问答
-            description: 导入 PDF、网页、文本与音频转写后直接提问，点击回答中的内联引用即可打开原始来源与提炼见解逐条核验。
-          - title: 跨笔记本语义检索与深度提问
-            description: 按 Nimi 向量空间为资料建索引，支持分组语义检索、全文搜索及多阶段知识库综合提问，换模型后可一键重建索引。
-          - title: 多发言人研究播客一键生成
-            description: 按主题挑选资料与笔记，配置发言人与单集大纲，调用 Nimi 配音模型合成可试听、可下载的 MP3 播客。
-          - title: 本机私有存储与网页端协同
-            description: 笔记本、原始文件与音频留存在主 PC 工作区；通过 Nimi 自由选择本机或云端模型，也可经官方网页端远程访问。
+          - id: figures
+            title: 解读来源图表
+            description: 导入图像，通过选定的视觉模型读取标签、数值和趋势。
+            showcase_id: web-field-notes
+          - id: grounded
+            title: 追溯回答依据
+            description: 打开行内引用核对原文，将有用的回答保存为笔记。
+            showcase_id: citation
+          - id: audio
+            title: 制作研究播客
+            description: 用选定的资料生成多发言人简报，保存音频。
+            showcase_id: podcasts
     media:
-      cover:
-        path: assets/storefront/cover-en.webp
+      capsule_wide:
+        default: assets/storefront/capsule-en.webp
         locales:
-          zh: assets/storefront/cover-zh.webp
-      gallery:
-        - id: notebook-workspace
-          kind: image
-          path: assets/storefront/cover-en.webp
-          locales:
-            zh: assets/storefront/cover-zh.webp
+          zh: assets/storefront/capsule-zh.webp
+        alt:
+          en: Open Notebook beside an illustrated field journal with an egret and a sunrise count.
+          zh: Open Notebook 与记录白鹭和观测计数的田野手册。
+      hero_banner:
+        default: assets/storefront/hero-en.webp
+        locales:
+          zh: assets/storefront/hero-zh.webp
+        alt:
+          en: An open field journal displays an egret study and two observation totals.
+          zh: 打开的田野手册展示白鹭和两个观测点的计数。
+        focal_point:
+          x: 0.56
+          y: 0.5
+      showcase:
+        - id: web-field-notes
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title:
+            en: Read a field figure
+            zh: 解读观测图
           caption:
-            en: "Three-column research workspace: manage source context, notes, and grounded Q&A with inline citations side by side"
-            zh: "三栏研究工作区：同屏管理来源上下文、研究笔记与带内联引用的资料问答"
-        - id: citation-verification
-          kind: image
-          path: assets/storefront/citation-en.webp
+            en: "The browser opens the PC notebook’s description of a sunrise census: 18 egrets at the west hide and 11 at the east."
+            zh: 在网页端查看电脑工作区生成的观测图描述，西侧记录了 18 只白鹭，东侧 11 只。
+          default: assets/storefront/web-research-en.webp
+          locales:
+            zh: assets/storefront/web-research-zh.webp
+          alt:
+            en: Open Notebook in a browser displaying the two counts from the uploaded field figure.
+            zh: 网页版来源详情列出上传图表中的两处白鹭计数。
+        - id: citation
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title:
+            en: Check the original passage
+            zh: 核对引用原文
+          caption:
+            en: Follow a citation back to the field record behind an answer.
+            zh: 点击回答中的引用，回到对应的资料片段。
+          default: assets/storefront/citation-en.webp
           locales:
             zh: assets/storefront/citation-zh.webp
+          alt:
+            en: A source detail window displaying the original field report.
+            zh: 来源详情窗口显示被引用的观测报告。
+        - id: search
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title:
+            en: Search across notebooks
+            zh: 跨笔记本检索
           caption:
-            en: "Click any citation in chat to inspect the original source text, extracted insights, and source details"
-            zh: "点击对话中的内联引用，直接打开原资料正文、AI 提炼见解与来源详情进行核验"
-        - id: semantic-search
-          kind: image
-          path: assets/storefront/search-en.webp
+            en: Locate matching material with keyword or semantic search.
+            zh: 用关键词或语义检索找到相关资料。
+          default: assets/storefront/search-en.webp
           locales:
             zh: assets/storefront/search-zh.webp
+          alt:
+            en: Search results grouped by source in the desktop workspace.
+            zh: 桌面搜索页面按来源展示命中结果。
+        - id: podcasts
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title:
+            en: Listen to a research briefing
+            zh: 收听研究简报
           caption:
-            en: "Ask and Search: run grouped semantic vector search or full-text lookup across sources and notes"
-            zh: "提问与搜索：跨来源与笔记执行按出处分组的向量语义检索与全文搜索"
-        - id: research-podcasts
-          kind: image
-          path: assets/storefront/podcasts-en.webp
+            en: Play a multi-speaker briefing generated from selected sources.
+            zh: 从选定资料生成多发言人播客，试听研究简报。
+          default: assets/storefront/podcasts-en.webp
           locales:
             zh: assets/storefront/podcasts-zh.webp
-          caption:
-            en: "Multi-speaker research podcasts: generate, listen to, inspect, and download MP3 episodes synthesized via Nimi TTS"
-            zh: "多发言人研究播客：基于所选资料生成并试听、查看或下载由 Nimi 配音合成的 MP3 播客"
-        - id: nimi-models
-          kind: image
-          path: assets/storefront/models-en.webp
-          locales:
-            zh: assets/storefront/models-zh.webp
-          caption:
-            en: "Nimi-managed AI models: configure on-device or cloud models for research, embeddings, transcription, and narration"
-            zh: "通过 Nimi 统一选择模型：一站式配置研究写作、语义检索、音频转写与播客配音"
+          alt:
+            en: A generated research episode with an audio player.
+            zh: 研究播客列表显示音频播放器与生成的单集。

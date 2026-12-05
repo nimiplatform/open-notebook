@@ -1,8 +1,9 @@
 'use client'
 import { isNotebookMobile } from '@/mobile/bridge'
 
-import { memo, useCallback, useState, useRef, useEffect, useId } from 'react'
+import { memo, useCallback, useState, useRef, useEffect, useId, useContext } from 'react'
 import { Button } from '@/components/ui/button'
+import { WebWorkspaceScope } from '@/components/nimi/WebWorkspaceScope'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -255,11 +256,24 @@ function ChatComposer({
   // Without a default chat model or a per-session override the request can
   // only fail, so don't offer it (Ask does the same). Unknown while loading.
   const { data: modelDefaults } = useModelDefaults()
+  const webScope = useContext(WebWorkspaceScope)
+  const offline = webScope === null
+  const [researchState, setResearchState] = useState('checking')
+  useEffect(() => {
+    if (!webScope) return
+    let current = true
+    void webScope.client.aiConfig.get().then(config => {
+      if (current) setResearchState(config.effectiveSelections.find(row => row.capabilityContract === 'text.generate')?.state ?? 'missing')
+    }, () => { if (current) setResearchState('unavailable') })
+    return () => { current = false }
+  }, [webScope])
+  const needsModel = !!webScope && researchState !== 'ready'
+
   const noChatModel = !modelOverride && !!modelDefaults && !modelDefaults.default_chat_model
 
   const handleSend = async () => {
     const message = input.trim()
-    if (message && !isStreaming && !noChatModel) {
+    if (message && !offline && !needsModel && !isStreaming && !noChatModel) {
       setInput('')
       // Give the text back if the send failed, so it isn't lost (#1391),
       // unless something new was typed while it was pending
@@ -299,6 +313,9 @@ function ChatComposer({
         </div>
       )}
 
+      {needsModel && researchState !== 'checking' && (
+        <a className="text-sm text-primary underline" href="#/settings/models">{t('navigation.models')} · {t('nimi.research')}</a>
+      )}
       {noChatModel && (
         <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
       )}
@@ -318,7 +335,7 @@ function ChatComposer({
         />
         <Button
           onClick={handleSend}
-          disabled={!input.trim() || isStreaming || noChatModel}
+          disabled={offline || needsModel || !input.trim() || isStreaming || noChatModel}
           size="icon"
           className="h-[40px] w-[40px] flex-shrink-0"
           aria-label={t('chat.send')}

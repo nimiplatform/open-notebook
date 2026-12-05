@@ -61,7 +61,12 @@ let packageCompleted = false;
 try {
   for (const script of ['build', 'build:electron', 'build:backend']) {
     await new Promise((resolve, reject) => {
-      const child = spawn(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['run', script], { cwd: appRoot, stdio: 'inherit', shell: process.platform === 'win32' });
+      const child = spawn(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['run', script], {
+        cwd: appRoot,
+        env: script === 'build' ? { ...process.env, NIMI_NOTEBOOK_DESKTOP_BUILD: '1' } : process.env,
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+      });
       child.once('error', reject);
       child.once('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${script} failed: ${code}`))));
     });

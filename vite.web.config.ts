@@ -10,9 +10,6 @@ export default defineConfig(({ command, mode }) => {
   const env = { ...loadEnv(mode, root, ''), ...process.env }
   const serve = command === 'serve'
   const release = mode === 'web-release'
-  if (!serve && !release && !env.NIMI_DEV_REALM) {
-    env.NIMI_DEV_REALM = 'local'
-  }
   return mergeConfig(
     {
       root,
@@ -64,6 +61,6 @@ export default defineConfig(({ command, mode }) => {
         target: 'es2022',
       },
     },
-    nimiWebViteConfig({ root, env, serve, release })
+    nimiWebViteConfig({ root, env, serve, release, credentialMode: 'same-origin-cookie' })
   )
 })

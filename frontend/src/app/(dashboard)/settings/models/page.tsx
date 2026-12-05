@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { ModelConfigAIConfigSurface } from '@nimiplatform/kit/features/model-config/ui'
+import { useContext, useEffect, useState } from 'react'
+import { WebWorkspaceScope } from '@/components/nimi/WebWorkspaceScope'
+import { AppModelConfigSurface, ModelConfigAIConfigSurface } from '@nimiplatform/kit/features/model-config/ui'
 import type { NimiAIConfigSnapshot } from '@nimiplatform/sdk'
 import { isNotebookWeb } from '@/lib/nimi/web-transport'
 import { getNimiClient } from '@/lib/nimi/client'
@@ -11,8 +12,17 @@ export default function ModelsPage() {
   return isNotebookWeb ? <PCModels /> : <NativeModels />
 }
 function PCModels() {
-  const { t } = useTranslation()
-  return <AppShell><section className="mx-auto w-full max-w-4xl space-y-4 p-6"><h1 className="text-2xl font-semibold">{t('navigation.models')}</h1><p>{t('nimi.webModels')}</p><p className="text-sm text-muted-foreground">{t('nimi.webStorage')}</p></section></AppShell>
+  const scope = useContext(WebWorkspaceScope)
+  const { t, language } = useTranslation()
+  return <AppShell><section className="mx-auto w-full max-w-4xl space-y-4 overflow-auto p-6">
+    <h1 className="text-2xl font-semibold">{t('navigation.models')}</h1>
+    {scope ? <AppModelConfigSurface scope={scope} appId="io.github.nimiplatform.open-notebook"
+      capabilityContracts={['text.generate', 'text.embed', 'audio.transcribe', 'audio.synthesize']} language={language}
+      copy={{ title: t('navigation.models'), capabilityLabel: (cap, label) => ({
+        'text.generate': t('nimi.research'), 'text.embed': t('nimi.embedding'),
+        'audio.transcribe': t('nimi.transcription'), 'audio.synthesize': t('nimi.narration'),
+      }[cap] ?? label) }} /> : <p role="status">{t('nimi.webConnect')}</p>}
+  </section></AppShell>
 }
 function NativeModels() {
   const { t, language } = useTranslation()
