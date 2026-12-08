@@ -1,10 +1,14 @@
 @import '../app/globals.css';
 @import 'katex/dist/katex.min.css';
 @source '../';
-@source '../../../node_modules/@nimiplatform/kit/dist';
 :root { --font-instrument-sans: Arial; --font-bricolage: 'Trebuchet MS'; --font-spline-mono: monospace; }
 html, body, #root { color: var(--foreground); background: var(--background); }
 html.dark { color-scheme: dark; }
 [data-slot='dialog-content'] { color: var(--foreground); }
 html, body, #root { height: 100%; width: 100%; margin: 0; overflow: hidden; }
 [data-slot='dialog-content'] { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.notebook-web-shell { display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden; }
+.notebook-web-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--border); background: var(--background); flex-shrink: 0; }
+.notebook-web-brand { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.notebook-web-controls { display: flex; align-items: center; gap: 0.5rem; }
+.notebook-web-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }

@@ -38,7 +38,19 @@ export const apiClient = axios.create({
     const signals: AbortSignal[] = []
     if (config.signal) signals.push(config.signal as AbortSignal)
     if (config.timeout) signals.push(AbortSignal.timeout(config.timeout))
-    const response = await notebookFetch(url.href, { method: config.method?.toUpperCase(), body: config.data, signal: signals.length ? AbortSignal.any(signals) : undefined })
+    const headers = new Headers()
+    if (config.headers && !(config.data instanceof FormData)) {
+      const contentType = config.headers['Content-Type'] ?? config.headers['content-type']
+      if (typeof contentType === 'string' && contentType) {
+        headers.set('Content-Type', contentType)
+      }
+    }
+    const response = await notebookFetch(url.href, {
+      method: config.method?.toUpperCase(),
+      headers,
+      body: config.data,
+      signal: signals.length ? AbortSignal.any(signals) : undefined,
+    })
     const data = config.responseType === 'blob' ? await response.blob() : await response.text()
     const result = { data, status: response.status, statusText: response.statusText, headers: Object.fromEntries(response.headers), config }
     if (!response.ok) throw new AxiosError(`Notebook request failed (${response.status})`, 'ERR_BAD_RESPONSE', config, undefined, { ...result, data: typeof data === 'string' ? (() => { try { return JSON.parse(data) } catch { return data } })() : data })

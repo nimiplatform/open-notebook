@@ -1,66 +1,124 @@
 'use client'
 import { useContext, useEffect, useState } from 'react'
+import { getNimiShell } from '@nimiplatform/app-shell'
 import { WebWorkspaceScope } from '@/components/nimi/WebWorkspaceScope'
-import { AppModelConfigSurface, ModelConfigAIConfigSurface } from '@nimiplatform/kit/features/model-config/ui'
-import type { NimiAIConfigSnapshot } from '@nimiplatform/sdk'
 import { isNotebookWeb } from '@/lib/nimi/web-transport'
 import { getNimiClient } from '@/lib/nimi/client'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { AppShell } from '@/components/layout/AppShell'
+import { Button } from '@/components/ui/button'
 
 export default function ModelsPage() {
-  return isNotebookWeb ? <PCModels /> : <NativeModels />
-}
-function PCModels() {
-  const scope = useContext(WebWorkspaceScope)
-  const { t, language } = useTranslation()
-  return <AppShell><section className="mx-auto w-full max-w-4xl space-y-4 overflow-auto p-6">
-    <h1 className="text-2xl font-semibold">{t('navigation.models')}</h1>
-    {scope ? <AppModelConfigSurface scope={scope} appId="io.github.nimiplatform.open-notebook"
-      capabilityContracts={['text.generate', 'text.embed', 'audio.transcribe', 'audio.synthesize']} language={language}
-      copy={{ title: t('navigation.models'), capabilityLabel: (cap, label) => ({
-        'text.generate': t('nimi.research'), 'text.embed': t('nimi.embedding'),
-        'audio.transcribe': t('nimi.transcription'), 'audio.synthesize': t('nimi.narration'),
-      }[cap] ?? label) }} /> : <p role="status">{t('nimi.webConnect')}</p>}
-  </section></AppShell>
-}
-function NativeModels() {
-  const { t, language } = useTranslation()
-  const capabilityLabels: Record<string, string> = {
-    'text.generate': t('nimi.research'), 'text.embed': t('nimi.embedding'),
-    'audio.transcribe': t('nimi.transcription'), 'audio.synthesize': t('nimi.narration'),
-  }
-  const [snapshot, setSnapshot] = useState<NimiAIConfigSnapshot | null>(null)
+  const { t } = useTranslation()
+  const webScope = useContext(WebWorkspaceScope)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const refresh = async () => {
-    setLoading(true); setError(null)
-    try { setSnapshot(await getNimiClient().aiConfig.get()) }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
-    finally { setLoading(false) }
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  useEffect(() => {
+    const shell = getNimiShell()
+    if (!shell) return
+    const onSlotChange = () => setRefreshTick((value) => value + 1)
+    shell.addEventListener('nimi:slot-change', onSlotChange)
+    return () => shell.removeEventListener('nimi:slot-change', onSlotChange)
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    const check = async () => {
+      try {
+        const client = isNotebookWeb ? webScope?.client : getNimiClient()
+        if (!client) return
+        await client.aiConfig.get({ slotId: 'main' })
+        if (live) setError(null)
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : String(e))
+      }
+    }
+    void check()
+    return () => { live = false }
+  }, [webScope, refreshTick])
+
+  const openSlot = (slotId: 'main' | 'embed' | 'transcribe' | 'speech') => {
+    const shell = getNimiShell()
+    if (!shell) return
+    if (slotId === 'embed') shell.openModelDrawer('embed')
+    else if (slotId === 'transcribe') shell.openModelDrawer('transcribe')
+    else if (slotId === 'speech') shell.openModelDrawer('speech')
+    else shell.openModelDrawer('main')
   }
-  useEffect(() => { void refresh() }, [])
-  return <AppShell><div className="w-full mx-auto max-w-4xl space-y-6 overflow-y-auto p-6">
-    <header className="space-y-2"><h1 className="text-2xl font-semibold">{t('navigation.models')}</h1><p className="text-muted-foreground">{t('nimi.models')}</p></header>
-    <ModelConfigAIConfigSurface
-      copy={{
-        title: t('navigation.models'), backLabel: t('common.back'),
-        detailTitle: label => `${label} · ${t('navigation.settings')}`,
-        activeModelLabel: t('chat.model'), modelPickerTitle: t('models.selectModelPlaceholder'),
-        modelPickerSearchPlaceholder: t('common.search'),
-        saveLocalLabel: t('common.save'), saveCloudLabel: t('common.save'),
-        cancelLabel: t('common.cancel'), confirmSelectionLabel: t('common.confirm'),
-        notConfiguredLabel: t('podcasts.notConfigured'),
-        capabilityLabel: (capability, fallback) => capabilityLabels[capability] ?? fallback,
-        capabilityDescription: () => '',
-      }}
-      context={{ owner: 'app-ai-config', appId: 'io.github.nimiplatform.open-notebook' }}
-      capabilityContracts={['text.generate', 'text.embed', 'audio.transcribe', 'audio.synthesize']}
-      initialCapabilityContract="text.generate" language={language}
-      capabilities={snapshot?.config ? snapshot.config.capabilities : snapshot ? null : undefined}
-      revision={snapshot?.revision} effectiveSelections={snapshot?.effectiveSelections}
-      listOptions={query => getNimiClient().aiConfig.listOptions(query)} loading={loading} loadError={error}
-      onRetry={() => { void refresh() }} onOverwrite={async input => { const result = await getNimiClient().aiConfig.overwrite(input); await refresh(); return result }}
-    />
-  </div></AppShell>
+
+  return (
+    <AppShell>
+      <div className="mx-auto w-full max-w-4xl space-y-6 overflow-y-auto p-6">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-semibold">{t('navigation.models')}</h1>
+          <p className="text-muted-foreground">{t('nimi.models')}</p>
+        </header>
+
+        {error && (
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
+            {error}
+          </div>
+        )}
+
+        {isNotebookWeb && !webScope ? (
+          <p role="status">{t('nimi.webConnect')}</p>
+        ) : (
+          <div className="grid gap-4">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+              <div className="space-y-1">
+                <h2 className="font-medium">{t('nimi.research')}</h2>
+                <p className="text-sm text-muted-foreground">text.generate</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <nimi-model-pill slot-id="main" />
+                <Button variant="outline" size="sm" onClick={() => openSlot('main')}>
+                  {t('navigation.settings')}
+                </Button>
+              </div>
+            </section>
+
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+              <div className="space-y-1">
+                <h2 className="font-medium">{t('nimi.embedding')}</h2>
+                <p className="text-sm text-muted-foreground">text.embed</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <nimi-model-pill slot-id="embed" />
+                <Button variant="outline" size="sm" onClick={() => openSlot('embed')}>
+                  {t('navigation.settings')}
+                </Button>
+              </div>
+            </section>
+
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+              <div className="space-y-1">
+                <h2 className="font-medium">{t('nimi.transcription')}</h2>
+                <p className="text-sm text-muted-foreground">audio.transcribe</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <nimi-model-pill slot-id="transcribe" />
+                <Button variant="outline" size="sm" onClick={() => openSlot('transcribe')}>
+                  {t('navigation.settings')}
+                </Button>
+              </div>
+            </section>
+
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+              <div className="space-y-1">
+                <h2 className="font-medium">{t('nimi.narration')}</h2>
+                <p className="text-sm text-muted-foreground">audio.synthesize</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <nimi-model-pill slot-id="speech" />
+                <Button variant="outline" size="sm" onClick={() => openSlot('speech')}>
+                  {t('navigation.settings')}
+                </Button>
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  )
 }

@@ -262,7 +262,7 @@ function ChatComposer({
   useEffect(() => {
     if (!webScope) return
     let current = true
-    void webScope.client.aiConfig.get().then(config => {
+    void webScope.client.aiConfig.get({ slotId: 'main' }).then(config => {
       if (current) setResearchState(config.effectiveSelections.find(row => row.capabilityContract === 'text.generate')?.state ?? 'missing')
     }, () => { if (current) setResearchState('unavailable') })
     return () => { current = false }
