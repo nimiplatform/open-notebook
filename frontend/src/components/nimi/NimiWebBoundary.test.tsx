@@ -1,29 +1,42 @@
 import { StrictMode } from 'react'
-import { render, cleanup } from '@testing-library/react'
+import { render, cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-const { create, start, dispose } = vi.hoisted(() => ({ create: vi.fn(), start: vi.fn(async () => undefined), dispose: vi.fn() }))
-vi.mock('@nimiplatform/kit/auth/app/web', () => ({ createWebNimiAppSession: create }))
-vi.mock('@nimiplatform/kit/auth/app', () => ({
-  NimiAppSessionProvider: ({ children }: { children: React.ReactNode }) => children,
-  NimiAccountControl: () => null,
-  NimiAppAccessGate: () => <div>Official gate</div>,
+const { waitForNimiShell, bindNotebookWebScope, setNotebookBackend } = vi.hoisted(() => ({
+  waitForNimiShell: vi.fn(),
+  bindNotebookWebScope: vi.fn(),
+  setNotebookBackend: vi.fn(),
 }))
-vi.mock('@/lib/hooks/use-translation', () => ({ useTranslation: () => ({ language: 'en', t: (key: string) => key }) }))
-vi.mock('@/lib/nimi/web-transport', () => ({ bindNotebookWebScope: vi.fn(), connectNotebookWorkspace: vi.fn() }))
-vi.mock('@/lib/nimi/client', () => ({ setNotebookBackend: vi.fn() }))
-afterEach(() => { cleanup(); vi.unstubAllEnvs() })
 
-it('owns one Kit session per document across React development effect replay and route remount', async () => {
-  create.mockReturnValue({ start, dispose, subscribe: () => () => undefined })
-  vi.stubEnv('NEXT_PUBLIC_NIMI_WEB_CONFIG', '{}')
+vi.mock('@nimiplatform/app-shell', () => ({ waitForNimiShell }))
+vi.mock('@/lib/hooks/use-translation', () => ({ useTranslation: () => ({ language: 'en', t: (key: string) => key }) }))
+vi.mock('@/lib/nimi/web-transport', () => ({ bindNotebookWebScope }))
+vi.mock('@/lib/nimi/client', () => ({ setNotebookBackend }))
+
+afterEach(() => { cleanup(); vi.resetAllMocks() })
+
+it('binds the host-injected app-shell scope and mounts workspace children over DC2 pc-app-tunnel', async () => {
+  const listeners = new Map<string, Set<EventListener>>()
+  const scope = { viewKey: 'scope-a', signal: new AbortController().signal, client: {} }
+  const fakeShell = {
+    scope,
+    snapshot: { identity: { status: 'signed-in', viewKey: 'id-a', user: { accountId: 'acc-a' } } },
+    addEventListener: vi.fn((type: string, fn: EventListener) => {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      listeners.get(type)!.add(fn)
+    }),
+    removeEventListener: vi.fn((type: string, fn: EventListener) => {
+      listeners.get(type)?.delete(fn)
+    }),
+  }
+  waitForNimiShell.mockResolvedValue(fakeShell)
+
   const { NimiWebBoundary } = await import('./NimiWebBoundary')
-  const first = render(<StrictMode><NimiWebBoundary>Notebook</NimiWebBoundary></StrictMode>)
-  expect(create).toHaveBeenCalledTimes(1)
-  expect(start).toHaveBeenCalledTimes(1)
-  first.unmount()
-  render(<StrictMode><NimiWebBoundary>Notebook again</NimiWebBoundary></StrictMode>)
-  expect(create).toHaveBeenCalledTimes(1)
-  expect(start).toHaveBeenCalledTimes(1)
-  expect(dispose).not.toHaveBeenCalled()
+  const { container } = render(<StrictMode><NimiWebBoundary><div>Notebook</div></NimiWebBoundary></StrictMode>)
+
+  await waitFor(() => expect(screen.getByText('Notebook')).toBeInTheDocument())
+  expect(bindNotebookWebScope).toHaveBeenCalledWith(scope)
+  expect(setNotebookBackend).toHaveBeenCalledWith(window.location.origin)
+  expect(container.querySelector('nimi-model-pill')?.getAttribute('slot-id')).toBe('main')
+  expect(container.querySelector('nimi-status-pill')).toBeTruthy()
 })

@@ -2,10 +2,20 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NimiBoundary } from './NimiBoundary'
 
-const { status, invoke } = vi.hoisted(() => ({ status: vi.fn(), invoke: vi.fn() }))
-vi.mock('@nimiplatform/kit/shell/renderer/bridge', () => ({ invokeShell: invoke }))
+const { status, invoke, mount } = vi.hoisted(() => ({
+  status: vi.fn(),
+  invoke: vi.fn(),
+  mount: vi.fn(),
+}))
+
+vi.mock('@nimiplatform/app-shell/runtime', () => ({
+  invokeShell: invoke,
+  ensureNimiShellMounted: mount,
+  createNimiLocalAppStandardShellSurface: vi.fn(),
+}))
 vi.mock('@/lib/nimi/client', () => ({
   getNimiClient: () => ({ auth: { status } }),
+  registerNativeNimiClient: vi.fn(),
   setNotebookBackend: vi.fn(),
 }))
 

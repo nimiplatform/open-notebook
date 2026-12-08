@@ -1,9 +1,48 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import http from 'node:http';
-import os from 'node:os';
-import { startNotebookProvider, NOTEBOOK_PROVIDER_OPERATIONS } from '../../dist-electron/notebook-provider.js';
-import { findNotebookRoute, CHUNK_BYTES } from '../../dist-electron/notebook-contract.js';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+import { findNotebookRoute } from '../../dist-electron/notebook-contract.js';
+import {
+  OPEN_NOTEBOOK_MANIFEST_TUNNEL_ROUTES,
+  OPEN_NOTEBOOK_TUNNEL_ROUTES,
+  createTunnelAuthForwarder,
+} from '../../dist-electron/tunnel-bridge.js';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+function httpRequest(baseUrl, reqPath, options = {}) {
+  const url = new URL(reqPath, baseUrl);
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port,
+        method: options.method || 'GET',
+        path: `${url.pathname}${url.search}`,
+        headers: options.headers || {},
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks),
+          });
+        });
+      },
+    );
+    req.on('error', reject);
+    if (options.body) req.write(options.body);
+    req.end();
+  });
+}
 
 async function fixture(t) {
   const requests = [];
@@ -12,92 +51,122 @@ async function fixture(t) {
     requests.push(req.url);
     assert.equal(req.headers['x-notebook-process'], 'private-test-transport');
     if (req.url === '/api/search/ask') {
-      res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('data: {"step":"started"}\n\n');
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'set-cookie': 'session=secret' });
+      res.write('data: {"step":"started"}\n\n');
       res.on('close', () => { streamClosed = true; });
-    } else if (req.url === '/api/notes') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ text: '真实中文边界 '.repeat(30000) })); }
-    else if (req.url === '/api/sources') {
-      const chunks = []; for await (const chunk of req) chunks.push(chunk);
-      res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ bytes: Buffer.concat(chunks).length, contentType: req.headers['content-type'] }));
-    } else { res.writeHead(404); res.end('missing'); }
+    } else if (req.url === '/api/notes') {
+      res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'session=secret' });
+      res.end(JSON.stringify({ text: '真实中文边界 '.repeat(30000) }));
+    } else if (req.url === '/api/sources') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ bytes: Buffer.concat(chunks).length, contentType: req.headers['content-type'] }));
+    } else {
+      res.writeHead(404);
+      res.end('missing');
+    }
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  let waiter; const queued = []; const results = new Map(); let count = 0;
-  const integration = {
-    registerProvider: async () => ({ targetRef: 'test-target' }), unregisterProvider: async () => ({}),
-    pollProvider: async () => queued.length ? { calls: queued.splice(0), canceledCallIds: [] } : new Promise(r => { waiter = r; }),
-    completeProvider: async result => { results.get(result.callId)(result); return {}; },
-  };
-  const provider = startNotebookProvider(integration, async () => ({ apiUrl: `http://127.0.0.1:${server.address().port}`, token: 'private-test-transport' }), os.tmpdir(), e => { throw e; }, async () => [{ voiceId: 'configured-voice', name: 'Configured voice' }]);
-  async function invoke(operation, input, consumerRef = 'verified-consumer-a') {
-    const callId = String(++count);
-    const output = new Promise(r => results.set(callId, r));
-    const call = { callId, operation, inputJson: JSON.stringify(input), consumerRef, consumerDisplayName: 'Same display name' };
-    if (waiter) { const ready = waiter; waiter = null; ready({ calls: [call], canceledCallIds: [] }); } else queued.push(call);
-    const result = await output;
-    if (result.errorCode) throw new Error(result.errorCode);
-    return JSON.parse(result.resultJson);
-  }
-  t.after(async () => { provider.stop(); waiter?.({ calls: [], canceledCallIds: [] }); await provider.settled; await new Promise(r => server.close(r)); });
-  return { invoke, requests, isStreamClosed: () => streamClosed };
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const targetOrigin = `http://127.0.0.1:${server.address().port}`;
+  const forwarder = await createTunnelAuthForwarder({
+    targetOrigin,
+    token: 'private-test-transport',
+    routes: OPEN_NOTEBOOK_TUNNEL_ROUTES,
+  });
+  t.after(async () => {
+    await forwarder.close();
+    await new Promise((r) => server.close(r));
+  });
+  return { forwarder, requests, isStreamClosed: () => streamClosed };
 }
-const delay = () => new Promise(r => setTimeout(r, 5));
 
-test('fixed Notebook operation routing rejects arbitrary URLs and separates literal paths from records', () => {
+test('nimi.app.yaml remote_access.routes stays 1:1 with OPEN_NOTEBOOK_MANIFEST_TUNNEL_ROUTES', async () => {
+  const manifest = YAML.parse(await readFile(path.join(repoRoot, 'nimi.app.yaml'), 'utf8'));
+  assert.equal(manifest.remote_access?.mode, 'pc-app-tunnel');
+  assert.deepEqual(manifest.remote_access?.routes, OPEN_NOTEBOOK_MANIFEST_TUNNEL_ROUTES);
+  assert.ok(OPEN_NOTEBOOK_MANIFEST_TUNNEL_ROUTES.length <= 128);
+});
+
+test('fixed Notebook route allowlist rejects arbitrary URLs and separates literal paths from records', () => {
   assert.equal(findNotebookRoute('GET', '/models/defaults').route.name, 'notebook.models.defaults');
   assert.equal(findNotebookRoute('POST', '/sources/check-duplicates').route.name, 'notebook.sources.check_duplicates');
   assert.equal(findNotebookRoute('POST', '/sources/source:123/chat/sessions/chat:1/messages').params.session, 'chat:1');
   assert.throws(() => findNotebookRoute('POST', '/runtime/execute'), /UNAVAILABLE/);
-  assert.ok(NOTEBOOK_PROVIDER_OPERATIONS.every(op => op.retryPolicy === 'none' && op.supportsCancel === false));
 });
 
-test('response chunks preserve bytes and cannot be read or closed by a same-name different consumer', async t => {
-  const { invoke } = await fixture(t);
-  const { transferId } = await invoke('notebook.notes.list', {});
-  await assert.rejects(invoke('notebook.transfer.read', { transferId, offset: 0 }, 'verified-consumer-b'), /TRANSFER_UNAVAILABLE/);
-  await assert.rejects(invoke('notebook.transfer.close', { transferId }, 'verified-consumer-b'), /TRANSFER_UNAVAILABLE/);
-  const chunks = []; let offset = 0; let finished = false;
-  while (!finished) {
-    const result = await invoke('notebook.transfer.read', { transferId, offset });
-    assert.equal(result.error, '');
-    const bytes = Buffer.from(result.base64, 'base64'); assert.ok(bytes.length <= CHUNK_BYTES); chunks.push(bytes); offset += bytes.length;
-    finished = result.done; if (!bytes.length) await delay();
+test('tunnel forwarder injects private x-notebook-process token, preserves UTF-8 bytes, and strips set-cookie', async (t) => {
+  const { forwarder } = await fixture(t);
+  const res = await httpRequest(forwarder.baseUrl, '/api/notes');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers['set-cookie'], undefined);
+  assert.equal(JSON.parse(res.body.toString('utf8')).text, '真实中文边界 '.repeat(30000));
+});
+
+test('tunnel forwarder streams large multipart uploads to the private backend', async (t) => {
+  const { forwarder } = await fixture(t);
+  const payload = Buffer.from('文件📚'.repeat(20000));
+  const boundary = '----NotebookBoundaryTest';
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="type"\r\n\r\nupload\r\n`),
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="research.txt"\r\nContent-Type: text/plain\r\n\r\n`),
+    payload,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const res = await httpRequest(forwarder.baseUrl, '/api/sources', {
+    method: 'POST',
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, 'content-length': String(body.length) },
+    body,
+  });
+  assert.equal(res.status, 200);
+  const parsed = JSON.parse(res.body.toString('utf8'));
+  assert.ok(parsed.bytes > payload.length);
+  assert.match(parsed.contentType, /^multipart\/form-data; boundary=/);
+});
+
+test('tunnel forwarder rejects path traversal, browser CSRF headers, and disallowed routes', async (t) => {
+  const { forwarder, requests } = await fixture(t);
+  const traversal = await httpRequest(forwarder.baseUrl, '/api/notes/..%2Fconfig');
+  assert.equal(traversal.status, 403);
+  const csrfOrigin = await httpRequest(forwarder.baseUrl, '/api/notes', { headers: { origin: 'https://evil.example' } });
+  assert.equal(csrfOrigin.status, 403);
+  const csrfSecFetch = await httpRequest(forwarder.baseUrl, '/api/notes', { headers: { 'sec-fetch-mode': 'cors' } });
+  assert.equal(csrfSecFetch.status, 403);
+  const deniedRoute = await httpRequest(forwarder.baseUrl, '/api/system/status');
+  assert.equal(deniedRoute.status, 403);
+  assert.deepEqual(requests, []);
+});
+
+test('closing a tunneled streaming request aborts the upstream FastAPI stream', async (t) => {
+  const { forwarder, requests, isStreamClosed } = await fixture(t);
+  const url = new URL('/api/search/ask', forwarder.baseUrl);
+  await new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port,
+        method: 'POST',
+        path: url.pathname,
+        headers: { 'content-type': 'application/json' },
+      },
+      (res) => {
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.headers['set-cookie'], undefined);
+        res.once('data', () => {
+          req.destroy();
+          resolve();
+        });
+      },
+    );
+    req.on('error', (err) => {
+      if (err.code !== 'ECONNRESET') reject(err);
+    });
+    req.end(JSON.stringify({ question: 'Synthetic cancellation transport test' }));
+  });
+  for (let i = 0; i < 100 && !isStreamClosed(); i++) {
+    await new Promise((r) => setTimeout(r, 10));
   }
-  assert.equal(JSON.parse(Buffer.concat(chunks)).text, '真实中文边界 '.repeat(30000));
-  await invoke('notebook.transfer.close', { transferId });
-  await assert.rejects(invoke('notebook.transfer.read', { transferId, offset: 0 }), /TRANSFER_UNAVAILABLE/);
-});
-
-test('upload ownership, exact offsets and multipart delivery survive the public chunk boundary', async t => {
-  const { invoke } = await fixture(t);
-  const bytes = Buffer.from('文件📚'.repeat(20000));
-  const { transferId } = await invoke('notebook.upload.begin', { name: '研究.txt', type: 'text/plain', size: bytes.length });
-  await assert.rejects(invoke('notebook.upload.append', { transferId, offset: 0, base64: 'YWJj' }, 'verified-consumer-b'), /TRANSFER_UNAVAILABLE/);
-  await assert.rejects(invoke('notebook.upload.append', { transferId, offset: 1, base64: 'YWJj' }), /OFFSET_INVALID/);
-  for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) await invoke('notebook.upload.append', { transferId, offset, base64: bytes.subarray(offset, offset + CHUNK_BYTES).toString('base64') });
-  const response = await invoke('notebook.sources.create', { form: [{ name: 'type', value: 'upload' }, { name: 'file', uploadId: transferId }] });
-  let result;
-  do { result = await invoke('notebook.transfer.read', { transferId: response.transferId, offset: 0 }); if (!result.done) await delay(); } while (!result.done);
-  assert.equal(result.error, '');
-  const body = JSON.parse(Buffer.from(result.base64, 'base64'));
-  assert.ok(body.bytes > bytes.length); assert.match(body.contentType, /^multipart\/form-data; boundary=/);
-  await invoke('notebook.transfer.close', { transferId: response.transferId });
-});
-
-test('record traversal never reaches the private backend', async t => {
-  const { invoke, requests } = await fixture(t);
-  const { transferId } = await invoke('notebook.notes.get', { params: { id: '../config' } });
-  let result; do { result = await invoke('notebook.transfer.read', { transferId, offset: 0 }); if (!result.done) await delay(); } while (!result.done);
-  assert.equal(result.error, 'NOTEBOOK_INVALID_RECORD'); assert.deepEqual(requests, []);
-});
-
-test('explicit transfer close aborts the original streaming request without replay', async t => {
-  const { invoke, requests, isStreamClosed } = await fixture(t);
-  const { transferId } = await invoke('notebook.search.ask', { body: { question: 'Synthetic cancellation transport test' } });
-  let chunk;
-  do { chunk = await invoke('notebook.transfer.read', { transferId, offset: 0 }); if (!chunk.status) await delay(); } while (!chunk.status);
-  assert.equal(chunk.status, 200); assert.equal(chunk.done, false);
-  await invoke('notebook.transfer.close', { transferId });
-  for (let i = 0; i < 100 && !isStreamClosed(); i++) await delay();
   assert.equal(isStreamClosed(), true);
   assert.deepEqual(requests, ['/api/search/ask']);
 });
