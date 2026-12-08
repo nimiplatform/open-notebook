@@ -1,19 +1,207 @@
+schema_version: 2
 app_id: io.github.nimiplatform.open-notebook
 public_slug: open-notebook
-display_name: Open Notebook
-version: 1.15.3-nimi.1
+carriers:
+  - native
+  - web
+  - mobile
 profile: standalone
 manifest_role: submitted-input
+surface_tone: auto
+access_mode: auth-required
+locales:
+  en:
+    display_name: Open Notebook
+    summary: Privacy-first research workspace for organizing documents, web pages, and notes, asking grounded questions with clickable citations, and turning sources into multi-speaker podcasts via Nimi AI.
+  zh:
+    display_name: Open Notebook
+    summary: 注重隐私的个人研究工作区：将论文、图表与笔记整理进本地笔记本，通过带引用的问答与跨资料检索核对依据，并将选定资料合成为多发言人播客。
 app_access:
   - runtime.consume
-  - integration.consume
-  - integration.provide
-capability_contract_refs:
-  - text.generate
-  - text.embed
-  - audio.transcribe
-  - audio.synthesize
-required_standardized_feature_refs: []
+  - remote.tunnel
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Research & Analysis
+    description: Primary model for source-grounded Q&A, transformations, figure reading, and podcast scripting.
+    required: true
+  - slot_id: embed
+    capability_contract: text.embed
+    label: Semantic Search Embeddings
+    description: Optional embedding model for semantic search and source retrieval across notebooks.
+    required: false
+  - slot_id: transcribe
+    capability_contract: audio.transcribe
+    label: Audio Transcription
+    description: Optional speech-to-text model for transcribing uploaded audio and video sources.
+    required: false
+  - slot_id: speech
+    capability_contract: audio.synthesize
+    label: Podcast Narration
+    description: Optional speech synthesis model and voices for generating multi-speaker research podcasts.
+    required: false
+remote_access:
+  mode: pc-app-tunnel
+  routes:
+    - path: /api/transformations/default-prompt
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/transformations/execute
+      methods: [POST]
+      kind: http
+    - path: /api/embeddings/rebuild
+      methods: [POST]
+      kind: http
+    - path: /api/podcasts/generate
+      methods: [POST]
+      kind: http
+    - path: /api/podcasts/episodes
+      methods: [GET]
+      kind: http
+    - path: /api/episode-profiles
+      methods: [GET, POST]
+      kind: http
+    - path: /api/speaker-profiles
+      methods: [GET, POST]
+      kind: http
+    - path: /api/transformations
+      methods: [GET, POST]
+      kind: http
+    - path: /api/recently-viewed
+      methods: [GET]
+      kind: http
+    - path: /api/models/defaults
+      methods: [GET]
+      kind: http
+    - path: /api/commands/jobs
+      methods: [GET]
+      kind: http
+    - path: /api/chat/sessions
+      methods: [GET, POST]
+      kind: http
+    - path: /api/capabilities
+      methods: [GET]
+      kind: http
+    - path: /api/chat/execute
+      methods: [POST]
+      kind: http
+    - path: /api/chat/context
+      methods: [POST]
+      kind: http
+    - path: /api/search/ask
+      methods: [POST]
+      kind: http
+    - path: /api/notebooks
+      methods: [GET, POST]
+      kind: http
+    - path: /api/languages
+      methods: [GET]
+      kind: http
+    - path: /api/settings
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/sources/check-duplicates
+      methods: [POST]
+      kind: http
+    - path: /api/sources
+      methods: [GET, POST]
+      kind: http
+    - path: /api/config
+      methods: [GET]
+      kind: http
+    - path: /api/models
+      methods: [GET]
+      kind: http
+    - path: /api/search
+      methods: [POST]
+      kind: http
+    - path: /api/notes
+      methods: [GET, POST]
+      kind: http
+    - path: /api/embed
+      methods: [POST]
+      kind: http
+    - path: /api/sources/:id/chat/sessions/:session/messages
+      methods: [POST]
+      kind: http
+    - path: /api/sources/:id/chat/sessions/:session
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/notebooks/:id/sources/:source
+      methods: [POST, DELETE]
+      kind: http
+    - path: /api/episode-profiles/:id/duplicate
+      methods: [POST]
+      kind: http
+    - path: /api/speaker-profiles/:id/duplicate
+      methods: [POST]
+      kind: http
+    - path: /api/embeddings/rebuild/:id/status
+      methods: [GET]
+      kind: http
+    - path: /api/notebooks/:id/delete-preview
+      methods: [GET]
+      kind: http
+    - path: /api/podcasts/episodes/:id/retry
+      methods: [POST]
+      kind: http
+    - path: /api/podcasts/episodes/:id/audio
+      methods: [GET]
+      kind: http
+    - path: /api/insights/:id/save-as-note
+      methods: [POST]
+      kind: http
+    - path: /api/sources/:id/chat/sessions
+      methods: [GET, POST]
+      kind: http
+    - path: /api/podcasts/episodes/:id
+      methods: [GET, DELETE]
+      kind: http
+    - path: /api/episode-profiles/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/speaker-profiles/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/sources/:id/download
+      methods: [GET]
+      kind: http
+    - path: /api/sources/:id/insights
+      methods: [GET, POST]
+      kind: http
+    - path: /api/transformations/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/sources/:id/status
+      methods: [GET]
+      kind: http
+    - path: /api/sources/:id/retry
+      methods: [POST]
+      kind: http
+    - path: /api/commands/jobs/:id
+      methods: [GET, DELETE]
+      kind: http
+    - path: /api/chat/sessions/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/podcasts/jobs/:id
+      methods: [GET]
+      kind: http
+    - path: /api/notebooks/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/insights/:id
+      methods: [GET, DELETE]
+      kind: http
+    - path: /api/sources/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
+    - path: /api/models/:id
+      methods: [GET]
+      kind: http
+    - path: /api/notes/:id
+      methods: [GET, PUT, DELETE]
+      kind: http
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -52,6 +240,19 @@ storage_policy:
     - path_pattern: '%APPDATA%/Open Notebook — Nimi/'
       purpose: Account-scoped notebook databases, source uploads, chat checkpoints and podcast media on Windows
       expected_size_band: 10 MB–20 GB according to imported sources and generated audio
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/open-notebook-shell-win32-x64
+      runtime_entry: payload/open-notebook-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/open-notebook-shell-darwin-arm64
+      runtime_entry: payload/open-notebook-shell.app/Contents/MacOS/open-notebook-shell
+      build_command: pnpm run build:electron:production
 local_development:
   mobile:
     command: pnpm run dev:android
@@ -65,7 +266,6 @@ local_development:
       redirect_uri: https://127.0.0.1:4487/
       client_id: io.github.nimiplatform.open-notebook.web.dev
 metadata:
-  summary: Privacy-first research workspace for organizing documents, web pages, and notes, asking grounded questions with clickable citations, and turning sources into multi-speaker podcasts via Nimi AI.
   icon: assets/app-icon.png
   release_notes: docs/nimi-release-notes.md
   author: Luis Novo and Open Notebook contributors; Nimi adaptation contributors
@@ -85,9 +285,7 @@ metadata:
       surface_tone: light
     locales:
       en:
-        display_name: Open Notebook
         tagline: Ask questions about the sources you collect.
-        summary: Collect papers, field figures and notes in a PC notebook. Ask questions with citations, search across sources or turn selected material into a spoken briefing. Open the same workspace in your browser.
         highlights:
           - id: figures
             title: Read source figures
@@ -102,9 +300,8 @@ metadata:
             description: Turn selected sources into a briefing with multiple speakers and export the audio.
             showcase_id: podcasts
       zh:
-        display_name: Open Notebook
+        introduction_file: NIMI_APP.zh.md
         tagline: 整理研究资料，带着问题查找原文。
-        summary: 把论文、图表和笔记收进电脑上的研究笔记本。在网页或桌面核对带引用的回答、跨资料检索，或将选定资料制成播客。
         highlights:
           - id: figures
             title: 解读来源图表
