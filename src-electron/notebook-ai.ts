@@ -2,6 +2,7 @@ import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/el
 import type { NimiLocalAppScenarioJobSpec, NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
 import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app';
 import { observeRuntimeSpeechSynthesize, observeRuntimeSpeechTranscribe } from '@nimiplatform/kit/features/generation/runtime';
+
 function continuityPayload(value: unknown): number[] {
   if (typeof value !== 'string' || !value) throw new Error('Invalid notebook continuity payload');
   const bytes = Buffer.from(value, 'base64');
@@ -41,12 +42,15 @@ export async function notebookAI(
     }
     const artifact = await services.ai.artifacts.upload({ bytes, mimeType: 'image/png' });
     signal.throwIfAborted();
-    const result = await services.ai.scenario.execute({ type: 'text-generate', messages: [{
-      role: 'user', text: '', parts: [
-        { type: 'text', text: data.prompt },
-        { type: 'artifact-ref', artifactId: artifact.artifactId, mediaType: 'image/png' },
-      ],
-    }] }, { signal });
+    const result = await services.ai.scenario.execute({
+      type: 'text-generate',
+      messages: [{
+        role: 'user', text: '', parts: [
+          { type: 'text', text: data.prompt },
+          { type: 'artifact-ref', artifactId: artifact.artifactId, mediaType: 'image/png' },
+        ],
+      }],
+    }, { signal, selection: { slotId: 'main' } });
     signal.throwIfAborted();
     if (result.output.type !== 'text-generate' || result.output.finishReason !== 'stop') throw new Error('Source picture description did not complete');
     const text = result.output.items.filter(item => item.type === 'text').map(item => item.text).join('');
@@ -60,12 +64,13 @@ export async function notebookAI(
         ? { ...item, output: { ...item.output, carrier: { ...item.output.carrier,
           payload: continuityPayload(item.output.carrier.payload) } } } : item) } : {}),
     }));
-    const input: NimiLocalAppTextTurnInput = { messages,
+    const input: NimiLocalAppTextTurnInput = {
+      messages,
       ...(data.maxTokens == null ? {} : { maxTokens: Number(data.maxTokens) }),
       ...(data.temperature == null ? {} : { temperature: Number(data.temperature) }),
       ...(data.responseFormat == null ? {} : { responseFormat: data.responseFormat as NimiLocalAppTextTurnInput['responseFormat'] }),
     };
-    const result = await services.ai.scenario.execute({ type: 'text-generate', ...input }, { signal });
+    const result = await services.ai.scenario.execute({ type: 'text-generate', ...input }, { signal, selection: { slotId: 'main' } });
     signal.throwIfAborted();
     if (result.output.type !== 'text-generate' || result.output.finishReason !== 'stop') throw new Error('Research response did not complete');
     const outputItems = result.output.items;
@@ -81,7 +86,11 @@ export async function notebookAI(
   if (operation === 'sources.embed') {
     if (!Array.isArray(data.texts) || data.texts.length > 16 || data.texts.some(t => typeof t !== 'string')) throw new Error('Invalid source embedding batch');
     if (data.purpose !== 'retrieval-document' && data.purpose !== 'retrieval-query') throw new Error('Invalid embedding retrieval purpose');
-    const result = await services.ai.scenario.execute({ type: 'text-embed', inputs: data.texts, purpose: data.purpose }, { signal });
+    const result = await services.ai.scenario.execute({
+      type: 'text-embed',
+      inputs: data.texts,
+      purpose: data.purpose,
+    }, { signal, selection: { slotId: 'embed' } });
     signal.throwIfAborted();
     if (result.output.type !== 'text-embed' || !result.output.spaceId || result.output.vectors.length !== data.texts.length) throw new Error('Invalid embedding result');
     return { vectors: result.output.vectors, spaceId: result.output.spaceId };
@@ -91,14 +100,34 @@ export async function notebookAI(
     if (typeof data.audio !== 'string' || data.audio.length > 44_800_000) throw new Error('Invalid transcription input');
     const bytes = Buffer.from(data.audio, 'base64');
     if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Transcription clip exceeds 32 MiB');
-    spec = { type: 'speech-transcribe', mimeType: 'audio/wav', language: String(data.language || ''), prompt: '', responseFormat: '', audioSource: { type: 'bytes', bytes } };
+    const uploaded = await services.ai.artifacts.upload({ bytes, mimeType: 'audio/wav' });
+    signal.throwIfAborted();
+    spec = {
+      type: 'speech-transcribe',
+      mimeType: 'audio/wav',
+      language: String(data.language || ''),
+      prompt: '',
+      responseFormat: '',
+      inputs: [{ role: 'source', mediaKind: 'audio', ref: { artifactId: uploaded.artifactId } }],
+    };
   } else if (operation === 'podcast.speak') {
     if (typeof data.text !== 'string' || !data.text.trim() || data.text.length > 32_000) throw new Error('Invalid podcast dialogue');
     // Use the configured model's output format. Notebook decodes the returned
     // artifact and owns the final MP3 export after assembling all speakers.
-    spec = { type: 'speech-synthesize', text: data.text, language: String(data.language || ''), audioFormat: '', emotion: '', voiceRef: data.voice ? { type: 'preset', id: String(data.voice) } : null, timingMode: 'none', voiceRenderHints: null };
+    spec = {
+      type: 'speech-synthesize',
+      text: data.text,
+      language: String(data.language || ''),
+      audioFormat: '',
+      emotion: '',
+      voiceRef: data.voice ? { type: 'preset', id: String(data.voice) } : null,
+      timingMode: 'none',
+      voiceRenderHints: null,
+    };
   } else throw new Error('Unknown notebook business callback');
-  const submitted = await services.ai.scenarioJobs.submit(spec);
+  const submitted = await services.ai.scenarioJobs.submit(spec, {
+    selection: { slotId: operation === 'sources.transcribe' ? 'transcribe' : 'speech' },
+  });
   const jobId = submitted.job.jobId;
   const observation = {
     runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(services.ai) },

@@ -1,10 +1,18 @@
 import path from 'node:path';
 import { startNotebookRenderer } from './next-server.js';
 import { NotebookWorker } from './notebook-worker.js';
-import { startNotebookProvider } from './notebook-provider.js';
+import {
+  OPEN_NOTEBOOK_TUNNEL_ROUTES,
+  createTunnelAuthForwarder,
+  type TunnelAuthForwarder,
+} from './tunnel-bridge.js';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, webContents } from 'electron';
 import { configureNimiElectronAppHostProfile } from '@nimiplatform/kit/shell/electron/host-profile';
+import type {
+  NimiElectronLocalAppTunnelProxy,
+  RegisteredNimiElectronAppBridge,
+} from '@nimiplatform/kit/shell/electron/main';
 
 declare const __NIMI_ELECTRON_PRODUCTION__: boolean;
 
@@ -27,7 +35,7 @@ const {
 } = await import('@nimiplatform/kit/shell/electron/main');
 
 const APP_ID = 'io.github.nimiplatform.open-notebook';
-const NATIVE_BUNDLE_IDENTIFIER = "ai.nimi.apps.io.github.nimiplatform.open-notebook";
+const NATIVE_BUNDLE_IDENTIFIER = 'ai.nimi.apps.io.github.nimiplatform.open-notebook';
 const IS_PRODUCTION_BUNDLE = typeof __NIMI_ELECTRON_PRODUCTION__ !== 'undefined'
   && __NIMI_ELECTRON_PRODUCTION__;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -35,18 +43,37 @@ const appRoot = path.resolve(currentDir, '..');
 // Native presentation is separate from metadata.icon artwork shown in Nimi Home.
 const nativeAppIconPath = path.join(appRoot, 'assets', 'native', process.platform === 'win32' ? 'windows.ico' : process.platform === 'darwin' ? 'macos.png' : 'app.png');
 const preloadPath = path.join(currentDir, 'preload.cjs');
-let stopRenderer: (() => void) | null = null;
+let stopRenderer: (() => Promise<void>) | null = null;
 const developmentRendererUrl = readDevelopmentRendererUrl();
 let rendererUrl = developmentRendererUrl;
 const allowedRendererUrls: string[] = [];
+let bridge: RegisteredNimiElectronAppBridge | null = null;
 let worker: NotebookWorker | null = null;
-let provider: ReturnType<typeof startNotebookProvider> | null = null;
+let tunnelForwarder: TunnelAuthForwarder | null = null;
+let tunnelProxy: NimiElectronLocalAppTunnelProxy | null = null;
+let tunnelGeneration = 0;
 let remoteAccessError = '';
 let starting: Promise<{ apiUrl: string }> | null = null;
 let resettingRenderer = false;
 let quitting = false;
+let quitCleanupDone = false;
+let quitCleanupInFlight = false;
 
-app.setName("Open Notebook");
+async function stopTunnel(): Promise<void> {
+  tunnelGeneration += 1;
+  const activeProxy = tunnelProxy;
+  const activeForwarder = tunnelForwarder;
+  tunnelProxy = null;
+  tunnelForwarder = null;
+  if (activeProxy) {
+    await activeProxy.close().catch(() => undefined);
+  }
+  if (activeForwarder) {
+    await activeForwarder.close().catch(() => undefined);
+  }
+}
+
+app.setName('Open Notebook');
 app.setAppUserModelId(NATIVE_BUNDLE_IDENTIFIER);
 Menu.setApplicationMenu(null);
 registerNimiElectronAppAssetProtocolScheme(protocol);
@@ -59,7 +86,7 @@ void app.whenReady().then(async () => {
     stopRenderer = renderer.stop;
   }
   allowedRendererUrls.push(rendererUrl);
-  const bridge = registerNimiElectronAppBridge({
+  const activeBridge = registerNimiElectronAppBridge({
     appId: APP_ID,
     allowedRendererUrls,
     assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
@@ -70,37 +97,104 @@ void app.whenReady().then(async () => {
         return { ...await ensureWorkspace(), remoteAccessError };
       },
     },
-    onSessionReady: services => {
-      provider?.stop();
-      remoteAccessError = '';
-      provider = startNotebookProvider(services.integration, async () => {
-        const ready = await ensureWorkspace();
-        if (!worker || worker.controller.signal.aborted) throw new Error('NOTEBOOK_WORKSPACE_UNAVAILABLE');
-        return { ...ready, token: worker.token };
-      }, app.getPath('temp'), error => {
-        remoteAccessError = error instanceof Error ? error.message : String(error);
-        process.stderr.write(`[notebook-provider] ${remoteAccessError}\n`);
-      }, async () => {
-        const result = await services.aiConfig.listOptions({ kind: 'preset-voices' });
-        if (result.kind !== 'preset-voices') throw new Error('NOTEBOOK_VOICES_UNAVAILABLE');
-        return result.options.map(voice => ({ voiceId: voice.voiceId, name: voice.name }));
-      });
+    onSessionReady: () => {
+      void startTunnelForSession();
     },
-    onSessionInvalidated: () => { provider?.stop(); provider = null; worker?.stop(); worker = null; starting = null; resetAccountScopedRenderer(); },
+    onSessionInvalidated: () => {
+      void stopTunnel();
+      worker?.stop();
+      worker = null;
+      starting = null;
+      resetAccountScopedRenderer();
+    },
   });
+  bridge = activeBridge;
+
+  async function startTunnelForSession(): Promise<void> {
+    await stopTunnel();
+    const generation = tunnelGeneration;
+    remoteAccessError = '';
+    let localForwarder: Awaited<ReturnType<typeof createTunnelAuthForwarder>> | null = null;
+    try {
+      const ready = await ensureWorkspace();
+      if (generation !== tunnelGeneration || !worker || worker.controller.signal.aborted) {
+        return;
+      }
+      const forwarder = await createTunnelAuthForwarder({
+        targetOrigin: ready.apiUrl,
+        token: worker.token,
+        routes: OPEN_NOTEBOOK_TUNNEL_ROUTES,
+      });
+      localForwarder = forwarder;
+      if (generation !== tunnelGeneration) {
+        await forwarder.close().catch(() => undefined);
+        localForwarder = null;
+        return;
+      }
+      tunnelForwarder = forwarder;
+      const proxy = await activeBridge.startLocalAppTunnel({
+        baseUrl: forwarder.baseUrl,
+        routes: OPEN_NOTEBOOK_TUNNEL_ROUTES,
+        locationPolicy: 'strip',
+        onClosed: (reason) => {
+          if (tunnelForwarder === forwarder) tunnelForwarder = null;
+          if (tunnelProxy === proxy) tunnelProxy = null;
+          void forwarder.close().catch(() => undefined);
+          if (generation === tunnelGeneration && reason && reason !== 'closed') {
+            remoteAccessError = `Remote tunnel closed (${reason})`;
+            process.stderr.write(`[notebook-tunnel] ${remoteAccessError}\n`);
+          }
+        },
+      });
+      if (generation !== tunnelGeneration) {
+        await proxy.close().catch(() => undefined);
+        if (tunnelForwarder === forwarder) tunnelForwarder = null;
+        await forwarder.close().catch(() => undefined);
+        localForwarder = null;
+        return;
+      }
+      tunnelProxy = proxy;
+      localForwarder = null;
+    } catch (error) {
+      if (localForwarder) {
+        const failedForwarder = localForwarder;
+        localForwarder = null;
+        if (tunnelForwarder === failedForwarder) {
+          tunnelForwarder = null;
+        }
+        await failedForwarder.close().catch(() => undefined);
+      }
+      if (generation === tunnelGeneration) {
+        remoteAccessError = error instanceof Error ? error.message : String(error);
+        process.stderr.write(`[notebook-tunnel] ${remoteAccessError}\n`);
+      }
+    }
+  }
+
   function ensureWorkspace() {
     if (worker?.controller.signal.aborted) { worker = null; starting = null; }
     if (!starting) {
-      const candidate = new NotebookWorker(bridge.services, appRoot, path.join(app.getPath('appData'), 'Open Notebook — Nimi'), new URL(rendererUrl).origin, app.isPackaged);
-      worker = candidate;
-      starting = candidate.start().catch(error => {
-        candidate.stop();
-        if (worker === candidate) { worker = null; starting = null; }
-        throw error;
-      });
+      starting = (async () => {
+        const candidate = new NotebookWorker(
+          activeBridge.services,
+          appRoot,
+          path.join(app.getPath('appData'), 'Open Notebook — Nimi'),
+          new URL(rendererUrl).origin,
+          app.isPackaged,
+        );
+        worker = candidate;
+        try {
+          return await candidate.start();
+        } catch (error) {
+          candidate.stop();
+          if (worker === candidate) { worker = null; starting = null; }
+          throw error;
+        }
+      })();
     }
     return starting;
   }
+
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const headers = { ...details.requestHeaders };
     if (worker && !worker.controller.signal.aborted && details.url.startsWith(worker.apiUrl + '/')
@@ -116,9 +210,18 @@ void app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
   });
-}).catch((error: unknown) => {
-  worker?.stop();
-  stopRenderer?.();
+}).catch(async (error: unknown) => {
+  await stopTunnel();
+  const activeWorker = worker;
+  worker = null;
+  starting = null;
+  await activeWorker?.close().catch(() => undefined);
+  const activeStopRenderer = stopRenderer;
+  stopRenderer = null;
+  await activeStopRenderer?.().catch(() => undefined);
+  const activeBridge = bridge;
+  bridge = null;
+  activeBridge?.unregister();
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`[notebook-startup] ${message}\n`);
   dialog.showErrorBox('Open Notebook could not start', message);
@@ -128,7 +231,31 @@ void app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' && !resettingRenderer && BrowserWindow.getAllWindows().length === 0) app.quit();
 });
-app.on('before-quit', () => { quitting = true; provider?.stop(); worker?.stop(); stopRenderer?.(); });
+app.on('before-quit', (event) => {
+  if (quitCleanupDone) return;
+  event.preventDefault();
+  if (quitCleanupInFlight) return;
+  quitCleanupInFlight = true;
+  quitting = true;
+  void (async () => {
+    try {
+      await stopTunnel();
+      const activeWorker = worker;
+      worker = null;
+      starting = null;
+      await activeWorker?.close().catch(() => undefined);
+      const activeStopRenderer = stopRenderer;
+      stopRenderer = null;
+      await activeStopRenderer?.().catch(() => undefined);
+      const activeBridge = bridge;
+      bridge = null;
+      activeBridge?.unregister();
+    } finally {
+      quitCleanupDone = true;
+      app.quit();
+    }
+  })();
+});
 
 // A revoked/account-changed scope must not leave renderer timers or queued
 // promises alive to use the rebound Host. This does not run on normal renewal.
@@ -151,7 +278,7 @@ async function createMainWindow(): Promise<void> {
     height: 780,
     minWidth: 360,
     minHeight: 560,
-    title: "Open Notebook",
+    title: 'Open Notebook',
     autoHideMenuBar: true,
     webPreferences: {
       preload: preloadPath,

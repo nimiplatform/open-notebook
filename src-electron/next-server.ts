@@ -23,7 +23,29 @@ export async function startNotebookRenderer(root: string) {
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
         await response.body?.cancel();
-        if (response.status < 500 && exitCode === null) return { url, stop: () => server.kill() };
+        if (response.status < 500 && exitCode === null) {
+          const stop = () => {
+            if (exitCode !== null) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              let settled = false;
+              const done = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve();
+              };
+              server.once('exit', done);
+              const timer = setTimeout(done, 1000);
+              timer.unref();
+              try {
+                if (!server.kill()) done();
+              } catch {
+                done();
+              }
+            });
+          };
+          return { url, stop };
+        }
       } catch { /* Retry while the process starts, within the bound below. */ }
       await new Promise(resolve => setTimeout(resolve, 250));
     }

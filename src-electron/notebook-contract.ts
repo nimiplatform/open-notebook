@@ -1,7 +1,4 @@
-/** Public Notebook business vocabulary. No arbitrary URL, header, or Nimi method input. */
-export const NOTEBOOK_INTEGRATION_ID = 'io.github.nimiplatform.open-notebook.workspace.v1';
-export const CHUNK_BYTES = 128 * 1024;
-export const MAX_FILE_BYTES = 100 * 1024 * 1024;
+/** Closed Open Notebook business API routes exposed to the PC app tunnel. */
 export const NOTEBOOK_ROUTES = [
   { name: 'notebook.transformations.prompt', method: 'GET', path: '/transformations/default-prompt' },
   { name: 'notebook.transformations.prompt_update', method: 'PUT', path: '/transformations/default-prompt' },
@@ -88,8 +85,7 @@ export const NOTEBOOK_ROUTES = [
   { name: 'notebook.notes.update', method: 'PUT', path: '/notes/{id}' },
   { name: 'notebook.notes.delete', method: 'DELETE', path: '/notes/{id}' },
 ] as const;
-export const TRANSFER_OPERATIONS = ['notebook.upload.begin', 'notebook.upload.append', 'notebook.transfer.read', 'notebook.transfer.close'] as const;
-export type NotebookRequest = { params?: Record<string, string>; query?: Record<string, string>; body?: unknown; bodyUploadId?: string; form?: Array<{ name: string; value?: string; uploadId?: string; textUploadId?: string }> };
+
 export function findNotebookRoute(method: string, pathname: string) {
   for (const route of NOTEBOOK_ROUTES) {
     if (route.method !== method.toUpperCase()) continue;

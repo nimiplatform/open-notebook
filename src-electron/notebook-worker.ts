@@ -22,7 +22,13 @@ export class NotebookWorker {
   private startupLog = '';
   private calls = new Map<string, AbortController>();
   apiUrl = '';
-  constructor(private services: NimiElectronAppBusinessServices, private appRoot: string, private dataRoot: string, private rendererOrigin: string, private packaged: boolean) {}
+  constructor(
+    private services: NimiElectronAppBusinessServices,
+    private appRoot: string,
+    private dataRoot: string,
+    private rendererOrigin: string,
+    private packaged: boolean,
+  ) {}
   async start() {
     const signal = this.controller.signal;
     const doc = await this.services.storage.readJson('notebook/workspace.json').catch(error => {
@@ -100,14 +106,41 @@ export class NotebookWorker {
     child.once('exit', code => { if (!this.controller.signal.aborted) { this.failure = `Notebook process exited (${code}): ${this.startupLog}`; this.stop(); } });
     return child;
   }
-  stop() {
+  close(timeoutMs = 1500): Promise<void> {
     this.controller.abort();
     for (const call of this.calls.values()) call.abort();
     this.calls.clear();
-    for (const child of this.children) {
-      child.kill();
-      const timer = setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL'); }, 2000); timer.unref();
-    }
-    this.children = [];
+    const pending = this.children.splice(0);
+    if (pending.length === 0) return Promise.resolve();
+    return Promise.all(pending.map((child) => new Promise<void>((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        resolve();
+        return;
+      }
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      child.once('exit', done);
+      child.once('error', done);
+      const timer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          try { child.kill('SIGKILL'); } catch { /* already exited */ }
+        }
+        done();
+      }, timeoutMs);
+      timer.unref();
+      try {
+        child.kill();
+      } catch {
+        done();
+      }
+    }))).then(() => undefined);
+  }
+  stop() {
+    void this.close(2000);
   }
 }
