@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { NotebookMobileState } from './state'
+import { NotebookMobileState, resolveMobileTarget } from './state'
 import { mobilePath } from './navigation'
 
 describe('Notebook mobile identity drafts and file choice', () => {
@@ -41,5 +41,17 @@ describe('Notebook mobile identity drafts and file choice', () => {
     expect(mobilePath('/sources/source%3Aa?modal=insight&id=source_insight%3A123')).toBe('/sources/source%3Aa?modal=insight&id=source_insight%3A123')
     expect(() => mobilePath('https://example.com/notebooks')).toThrow('NOTEBOOK_INVALID_ROUTE')
     expect(() => mobilePath('//example.com/notebooks')).toThrow('NOTEBOOK_INVALID_ROUTE')
+  })
+  it('keys mobile drafts by stable account + primary binding across reconnects while isolating different PCs', () => {
+    const identity = { viewKey: 'identity-1', user: { accountId: 'acct-a' } }
+    const first = resolveMobileTarget(identity, { viewKey: 'connection-1', client: { primary: { bindingId: 'bind-pc-1' } } })
+    const reconnected = resolveMobileTarget(identity, { viewKey: 'connection-2', client: { primary: { bindingId: 'bind-pc-1' } } })
+    const otherPc = resolveMobileTarget(identity, { viewKey: 'connection-3', client: { primary: { bindingId: 'bind-pc-2' } } })
+    const unknownPc = resolveMobileTarget(identity, { viewKey: 'connection-4', client: {} })
+    expect(first).toBe('acct-a:bind-pc-1')
+    expect(reconnected).toBe(first)
+    expect(otherPc).toBe('acct-a:bind-pc-2')
+    expect(otherPc).not.toBe(first)
+    expect(unknownPc).toBe('connection-4')
   })
 })

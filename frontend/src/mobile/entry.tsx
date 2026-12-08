@@ -4,6 +4,7 @@ import {
   createMobileNimiAppSession,
   ensureNimiShellMounted,
   type NimiAppScope,
+  type NimiAppSessionSnapshot,
   type NimiShellElement,
 } from '@nimiplatform/app-shell/mobile'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -21,7 +22,7 @@ import { bindNotebookWebScope } from '@/lib/nimi/web-transport'
 import { setNotebookBackend } from '@/lib/nimi/client'
 import { queryClient } from '@/lib/api/query-client'
 import { NOTEBOOK_ROUTES } from '../../../src-electron/notebook-contract'
-import { NotebookMobileState } from './state'
+import { NotebookMobileState, resolveMobileTarget } from './state'
 import { saveAndroidFile } from './save'
 import { bindMobileDocument, mobileServices, setMobileDrafts } from './bridge'
 import { RouteParameters, useRoute, useRouter, mobilePath } from './navigation'
@@ -120,7 +121,7 @@ function IdentityWorkspace({
   identity,
   scope,
 }: {
-  identity: { signal: AbortSignal; viewKey: string }
+  identity: Extract<NimiAppSessionSnapshot['identity'], { status: 'signed-in' }>
   scope: NimiAppScope | null
 }) {
   const { t } = useTranslation()
@@ -148,6 +149,9 @@ function IdentityWorkspace({
       throw error
     }
   })
+
+  const identityAccountId = identity.user?.accountId
+  const identityViewKey = identity.viewKey
 
   useEffect(() => {
     bindNotebookWebScope(scope)
@@ -177,11 +181,15 @@ function IdentityWorkspace({
       failed: () => undefined,
     }
     bindMobileDocument(services, scope)
-    const initial = services.ready(scope.viewKey)
+    const target = resolveMobileTarget(
+      { viewKey: identityViewKey, user: identityAccountId ? { accountId: identityAccountId } : null },
+      scope,
+    )
+    const initial = services.ready(target)
     setMobileDrafts(initial.drafts)
     history.replaceState(null, '', '#' + mobilePath(initial.route))
     setNotebookBackend(window.location.origin)
-  }, [scope, state, save])
+  }, [identityAccountId, identityViewKey, scope, state, save])
 
   useSyncExternalStore(state.subscribe, state.getRevision)
   const selection = state.selection

@@ -1,6 +1,19 @@
 export type SourceDraft = { open: boolean; step: number; values: Record<string, unknown>; notebooks: string[]; transformations: string[]; files?: File[] }
 export type FileIntent = { key: string; accept: string; multiple: boolean }
 type Binding = { target: string; view: string; signal: AbortSignal }
+
+export function resolveMobileTarget(
+  identity: { readonly viewKey: string; readonly user?: { readonly accountId?: string } | null },
+  scope: { readonly viewKey: string; readonly client: unknown },
+): string {
+  const client = scope.client as {
+    readonly identity?: { readonly accountId?: string }
+    readonly primary?: { readonly bindingId?: string }
+  } | null
+  const accountId = identity.user?.accountId || client?.identity?.accountId || identity.viewKey
+  const bindingId = client?.primary?.bindingId
+  return bindingId ? `${accountId}:${bindingId}` : scope.viewKey
+}
 export class NotebookMobileState {
   private binding?: Binding
   private inputs = new Map<string, (files: File[]) => void>()
