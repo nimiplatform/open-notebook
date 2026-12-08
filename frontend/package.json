@@ -64,7 +64,7 @@
     "zod": "^4.6.7",
     "zustand": "^5.1.0",
     "@nimiplatform/sdk": "^0.24.0-rc.20",
-    "@nimiplatform/kit": "^0.24.0-rc.32"
+    "@nimiplatform/app-shell": "^0.24.0-rc.32"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
