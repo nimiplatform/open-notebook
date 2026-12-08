@@ -1,8 +1,21 @@
-import type { NextConfig } from 'next'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import {
+  parseAppManifestV2,
+  projectShellBootstrapFromManifest,
+} from '@nimiplatform/app-tools/vite'
+import type { NextConfig } from 'next'
+
+const desktopShellBootstrap = projectShellBootstrapFromManifest(
+  parseAppManifestV2(readFileSync(path.resolve(process.cwd(), '..', 'nimi.app.yaml'), 'utf8')),
+  { carrier: 'native' },
+)
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  env: {
+    NEXT_PUBLIC_NIMI_SHELL_BOOTSTRAP: JSON.stringify(desktopShellBootstrap),
+  },
   // The installed standalone server lives inside the signed Electron bundle.
   experimental: { isrFlushToDisk: process.env.NIMI_NOTEBOOK_DESKTOP_BUILD !== '1' },
   distDir: process.env.NIMI_NEXT_DIST_DIR || '.next',

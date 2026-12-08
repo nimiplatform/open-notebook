@@ -16,53 +16,23 @@ import { Toaster } from '@/components/ui/sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import DashboardLayout from '@/app/(dashboard)/layout'
-import { OPEN_NOTEBOOK_AI_SLOTS } from '@/components/nimi/DesktopShellMount'
 import { WebWorkspaceScope } from '@/components/nimi/WebWorkspaceScope'
 import { bindNotebookWebScope } from '@/lib/nimi/web-transport'
 import { setNotebookBackend } from '@/lib/nimi/client'
 import { queryClient } from '@/lib/api/query-client'
-import { NOTEBOOK_ROUTES } from '../../../src-electron/notebook-contract'
 import { NotebookMobileState, resolveMobileTarget } from './state'
 import { saveAndroidFile } from './save'
 import { bindMobileDocument, mobileServices, setMobileDrafts } from './bridge'
 import { RouteParameters, useRoute, useRouter, mobilePath } from './navigation'
 import './mobile.css'
 
-function buildTunnelRoutes() {
-  const byPath = new Map<string, string[]>()
-  for (const entry of NOTEBOOK_ROUTES) {
-    const tunnelPath = `/api${entry.path.replace(/\{(\w+)\}/g, ':$1')}`
-    const methods = byPath.get(tunnelPath) ?? []
-    if (!methods.includes(entry.method)) methods.push(entry.method)
-    byPath.set(tunnelPath, methods)
-  }
-  return Array.from(byPath.entries(), ([routePath, methods]) => ({
-    path: routePath,
-    methods,
-    kind: 'http' as const,
-  }))
-}
-
 function mountMobileShell(): NimiShellElement {
-  const tunnelRoutes = buildTunnelRoutes()
-  if (!document.getElementById('nimi-shell-bootstrap')) {
+  const bootstrap = typeof __NIMI_APP_SHELL_BOOTSTRAP__ !== 'undefined' ? __NIMI_APP_SHELL_BOOTSTRAP__ : undefined
+  if (!document.getElementById('nimi-shell-bootstrap') && bootstrap) {
     const script = document.createElement('script')
     script.type = 'application/json'
     script.id = 'nimi-shell-bootstrap'
-    script.textContent = JSON.stringify({
-      appId: 'io.github.nimiplatform.open-notebook',
-      slug: 'open-notebook',
-      displayName: 'Open Notebook',
-      description: 'Open the research notebooks on your PC, collect sources, and check answers against their citations.',
-      surfaceTone: 'auto',
-      accessMode: 'auth-required',
-      carrier: 'mobile',
-      aiSlots: OPEN_NOTEBOOK_AI_SLOTS,
-      remoteAccess: {
-        mode: 'pc-app-tunnel',
-        routes: tunnelRoutes,
-      },
-    })
+    script.textContent = JSON.stringify(bootstrap)
     document.head.appendChild(script)
   }
   const shell = ensureNimiShellMounted(document)
@@ -70,10 +40,7 @@ function mountMobileShell(): NimiShellElement {
   const session = createMobileNimiAppSession({
     ...__NOTEBOOK_MOBILE_CONFIG__,
     enableTunnel: true,
-    remoteAccess: {
-      mode: 'pc-app-tunnel',
-      routes: tunnelRoutes,
-    },
+    ...(bootstrap?.remoteAccess ? { remoteAccess: bootstrap.remoteAccess } : {}),
   })
   shell.attachSession(session, { autoStart: true })
   return shell
