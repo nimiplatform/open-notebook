@@ -6,8 +6,8 @@ test('describes a source using its uploaded artifact in the configured main text
   const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/v1YAAAAASUVORK5CYII=', 'base64');
   const signal = new AbortController().signal;
   const services = { ai: {
-    artifacts: { upload: async (input) => {
-      assert.deepEqual(input, { bytes, mimeType: 'image/png' });
+    artifacts: { uploadStream: async (input) => {
+      assert.deepEqual(input, { body: bytes, signal, mimeType: 'image/png' });
       return { artifactId: 'uploaded-picture' };
     } },
     scenario: { execute: async (input, options) => {
@@ -64,8 +64,8 @@ test('transcribes audio by uploading an artifact and submitting inputs with the 
   };
   const services = { ai: {
     artifacts: {
-      upload: async (input) => {
-        assert.deepEqual(input, { bytes: wav, mimeType: 'audio/wav' });
+      uploadStream: async (input) => {
+        assert.deepEqual(input, { body: wav, signal, mimeType: 'audio/wav' });
         return { artifactId: 'uploaded-wav-1' };
       },
     },

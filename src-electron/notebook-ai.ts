@@ -40,7 +40,7 @@ export async function notebookAI(
     if (bytes.toString('base64') !== data.image || !bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
       throw new Error('Invalid source picture encoding');
     }
-    const artifact = await services.ai.artifacts.upload({ bytes, mimeType: 'image/png' });
+    const artifact = await services.ai.artifacts.uploadStream({ body: bytes, signal, mimeType: 'image/png' });
     signal.throwIfAborted();
     const result = await services.ai.scenario.execute({
       type: 'text-generate',
@@ -100,7 +100,7 @@ export async function notebookAI(
     if (typeof data.audio !== 'string' || data.audio.length > 44_800_000) throw new Error('Invalid transcription input');
     const bytes = Buffer.from(data.audio, 'base64');
     if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Transcription clip exceeds 32 MiB');
-    const uploaded = await services.ai.artifacts.upload({ bytes, mimeType: 'audio/wav' });
+    const uploaded = await services.ai.artifacts.uploadStream({ body: bytes, signal, mimeType: 'audio/wav' });
     signal.throwIfAborted();
     spec = {
       type: 'speech-transcribe',

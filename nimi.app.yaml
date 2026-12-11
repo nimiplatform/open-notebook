@@ -300,7 +300,6 @@ metadata:
             description: Turn selected sources into a briefing with multiple speakers and export the audio.
             showcase_id: podcasts
       zh:
-        introduction_file: NIMI_APP.zh.md
         tagline: 整理研究资料，带着问题查找原文。
         highlights:
           - id: figures
