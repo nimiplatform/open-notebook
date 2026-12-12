@@ -48,7 +48,6 @@ export function ProcessingStep({
     <div className="space-y-8">
       <FormSection
         title={`${t('navigation.transformations')} (${t('common.optional')})`}
-        description={t('sources.processDescription')}
       >
         <CheckboxList
           items={transformationItems}
@@ -61,7 +60,6 @@ export function ProcessingStep({
 
       <FormSection
         title={t('navigation.settings')}
-        description={t('sources.processDescription')}
       >
         <div className="space-y-4">
           {settings?.default_embedding_option === 'ask' && (

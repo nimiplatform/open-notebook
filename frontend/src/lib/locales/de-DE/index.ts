@@ -24,6 +24,8 @@ export const deDE = {
     voiceLoadError: "Die Stimmen konnten nicht geladen werden. Prüfen Sie das Sprachsynthesemodell über die seitliche Nimi-Schaltfläche.",
   },
   common: {
+    expandPanel: "{{label}} ausklappen",
+    collapsePanel: "{{label}} einklappen",
     search: "Suchen...",
     create: "Neu",
     new: "Neu",
@@ -427,7 +429,7 @@ export const deDE = {
     addUrl: "URL hinzufügen",
     uploadFile: "Datei hochladen",
     enterText: "Text eingeben",
-    processDescription: "Inhalt wird verarbeitet und von der KI analysiert.",
+    processDescription: "Wähle die Notizbücher für die Quellen und prüfe dann die Einstellungen für KI-Transformationen und die Suchindizierung.",
     processingFiles: "Deine Dateien werden verarbeitet...",
     titleRequired: "Für Textinhalt ist ein Titel erforderlich",
     titleGenerated: "Wenn du dieses Feld leer lässt, wird aus dem Inhalt ein Titel erzeugt",

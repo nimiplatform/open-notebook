@@ -29,7 +29,7 @@ export function NotebooksStep({
     <div className="space-y-6">
       <FormSection
         title={`${t('notebooks.title')} (${t('common.optional')})`}
-        description={t('sources.addExistingDesc')}
+        description={t('sources.manageNotebooksDesc')}
       >
         <CheckboxList
           items={notebookItems}

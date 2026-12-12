@@ -21,6 +21,8 @@ export const itIT = {
     voiceLoadError: "Impossibile caricare le voci. Controlla il modello di sintesi vocale con il pulsante laterale Nimi.",
   },
   common: {
+    expandPanel: "Espandi {{label}}",
+    collapsePanel: "Comprimi {{label}}",
     search: "Cerca...",
     create: "Nuovo",
     new: "Nuovo",
@@ -424,7 +426,7 @@ export const itIT = {
     addUrl: "Aggiungi URL",
     uploadFile: "Carica file",
     enterText: "Inserisci testo",
-    processDescription: "Il contenuto verrà elaborato e analizzato dall'IA.",
+    processDescription: "Scegli i taccuini a cui aggiungere le fonti, poi verifica le trasformazioni con IA e l’indicizzazione per la ricerca.",
     processingFiles: "Elaborazione dei tuoi file...",
     titleRequired: "Un titolo è obbligatorio per il contenuto testuale",
     titleGenerated: "Se lasciato vuoto, verrà generato un titolo dal contenuto",

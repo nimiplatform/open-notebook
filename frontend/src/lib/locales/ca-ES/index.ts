@@ -21,6 +21,8 @@ export const caES = {
     voiceLoadError: "No s’han pogut carregar les veus. Comprova el model de síntesi de veu amb el botó lateral de Nimi.",
   },
   common: {
+    expandPanel: "Desplega {{label}}",
+    collapsePanel: "Plega {{label}}",
     search: "Cerca...",
     create: "Nou",
     new: "Nou",
@@ -424,7 +426,7 @@ export const caES = {
     addUrl: "Afegeix una URL",
     uploadFile: "Carrega un fitxer",
     enterText: "Introdueix text",
-    processDescription: "La IA processarà i analitzarà el contingut.",
+    processDescription: "Tria les llibretes on afegir les fonts i revisa les transformacions amb IA i la indexació de cerca.",
     processingFiles: "S'estan processant els teus fitxers...",
     titleRequired: "Cal un títol per al contingut de text",
     titleGenerated: "Si es deixa buit, es generarà un títol a partir del contingut",

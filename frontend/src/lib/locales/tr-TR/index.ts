@@ -21,6 +21,8 @@ export const trTR = {
     voiceLoadError: "Sesler yüklenemedi. Yandaki Nimi düğmesinden konuşma sentezi modelini kontrol edin.",
   },
   common: {
+    expandPanel: "{{label}} panelini genişlet",
+    collapsePanel: "{{label}} panelini daralt",
     search: "Ara...",
     create: "Yeni",
     new: "Yeni",
@@ -424,7 +426,7 @@ export const trTR = {
     addUrl: "URL Ekle",
     uploadFile: "Dosya Yükle",
     enterText: "Metin Girin",
-    processDescription: "İçerik yapay zeka tarafından işlenecek ve analiz edilecek.",
+    processDescription: "Kaynakların ekleneceği not defterlerini seçin, ardından yapay zekâ dönüşümlerini ve arama dizini ayarlarını gözden geçirin.",
     processingFiles: "Dosyalarınız işleniyor...",
     titleRequired: "Metin içeriği için başlık gereklidir",
     titleGenerated: "Boş bırakılırsa içerikten otomatik başlık oluşturulacak",

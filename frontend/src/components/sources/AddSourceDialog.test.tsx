@@ -54,6 +54,24 @@ async function uploadAndSubmit(...files: File[]) {
   fireEvent.click(await screen.findByRole('button', { name: 'common.done' }))
 }
 
+it('keeps pasted text when returning to a completed step without submitting it', async () => {
+  mutateAsync.mockClear()
+  render(<AddSourceDialog open onOpenChange={vi.fn()} defaultNotebookId="notebook:1" />)
+  const tab = screen.getByRole('tab', { name: 'sources.enterText' })
+  fireEvent.mouseDown(tab)
+  fireEvent.click(tab)
+  const body = await screen.findByPlaceholderText('sources.textPlaceholder')
+  fireEvent.change(body, { target: { value: 'The harbor library opens at low tide.' } })
+  fireEvent.change(screen.getByPlaceholderText('sources.titlePlaceholder'), { target: { value: 'Tides' } })
+  fireEvent.click(screen.getByRole('button', { name: 'common.next' }))
+  expect(await screen.findByText('sources.manageNotebooksDesc')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'common.next' }))
+  fireEvent.click(screen.getByRole('button', { name: 'sources.addSource' }))
+  expect((await screen.findByPlaceholderText('sources.textPlaceholder') as HTMLTextAreaElement).value)
+    .toBe('The harbor library opens at low tide.')
+  expect(mutateAsync).not.toHaveBeenCalled()
+})
+
 describe('AddSourceDialog upload size check (#1477)', () => {
   const lecture = fileOfSize('lecture.mp3', 150 * 1024 * 1024)
 

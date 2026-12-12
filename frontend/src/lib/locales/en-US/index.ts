@@ -19,6 +19,8 @@ export const enUS = {
     voiceLoadError: "Couldn’t load voices. Check the speech model with the Nimi button on the side.",
   },
   common: {
+    expandPanel: "Expand {{label}}",
+    collapsePanel: "Collapse {{label}}",
     search: "Search...",
     create: "New",
     new: "New",
@@ -422,7 +424,7 @@ export const enUS = {
     addUrl: "Add URL",
     uploadFile: "Upload File",
     enterText: "Enter Text",
-    processDescription: "Content will be processed and analyzed by AI.",
+    processDescription: "Choose which notebooks to add the sources to, then review AI transformations and search indexing.",
     processingFiles: "Processing your files...",
     titleRequired: "A title is required for text content",
     titleGenerated: "If left empty, a title will be generated from the content",

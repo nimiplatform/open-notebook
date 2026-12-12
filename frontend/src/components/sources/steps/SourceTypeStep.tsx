@@ -71,19 +71,16 @@ const getSourceTypes = (t: TFunction) => [
     value: 'link' as const,
     label: t('sources.addUrl'),
     icon: LinkIcon,
-    description: t('sources.processDescription'),
   },
   {
     value: 'upload' as const,
     label: t('sources.uploadFile'),
     icon: FileIcon,
-    description: t('sources.processDescription'),
   },
   {
     value: 'text' as const,
     label: t('sources.enterText'),
     icon: FileTextIcon,
-    description: t('sources.processDescription'),
   },
 ]
 
@@ -159,7 +156,6 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
     <div className="space-y-6">
       <FormSection
         title={t('sources.title')}
-        description={t('sources.processDescription')}
       >
         <Controller
           control={control}
@@ -184,8 +180,6 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
               
               {getSourceTypes(t).map((type) => (
                 <TabsContent key={type.value} value={type.value} className="mt-4">
-                  <p className="text-sm text-muted-foreground mb-4">{type.description}</p>
-                  
                   {/* Type-specific fields */}
                   {type.value === 'link' && (
                     <div>

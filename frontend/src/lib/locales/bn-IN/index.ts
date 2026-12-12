@@ -21,6 +21,8 @@ export const bnIN = {
     voiceLoadError: "কণ্ঠস্বর লোড করা যায়নি। পাশের Nimi বোতাম থেকে ভয়েস মডেলটি পরীক্ষা করুন।",
   },
   common: {
+    expandPanel: "{{label}} প্রসারিত করুন",
+    collapsePanel: "{{label}} সংকুচিত করুন",
     search: "অনুসন্ধান...",
     create: "নতুন",
     new: "নতুন",
@@ -424,7 +426,7 @@ export const bnIN = {
     addUrl: "URL যোগ করুন",
     uploadFile: "ফাইল আপলোড করুন",
     enterText: "টেক্সট লিখুন",
-    processDescription: "কন্টেন্ট প্রক্রিয়াকৃত এবং AI দ্বারা বিশ্লেষিত হবে।",
+    processDescription: "উৎসগুলি কোন নোটবুকে যোগ করবেন তা বেছে নিন। তারপর AI রূপান্তর ও অনুসন্ধান সূচির সেটিংস দেখুন।",
     processingFiles: "আপনার ফাইলগুলি প্রক্রিয়াকরণ করা হচ্ছে...",
     titleRequired: "টেক্সট কন্টেন্টের জন্য একটি শিরোনাম প্রয়োজন",
     titleGenerated: "খালি রাখলে, কন্টেন্ট থেকে একটি শিরোনাম তৈরি হবে",

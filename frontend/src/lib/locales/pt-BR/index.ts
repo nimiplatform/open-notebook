@@ -21,6 +21,8 @@ export const ptBR = {
     voiceLoadError: "Não foi possível carregar as vozes. Verifique o modelo de síntese de voz pelo botão lateral do Nimi.",
   },
   common: {
+    expandPanel: "Expandir {{label}}",
+    collapsePanel: "Recolher {{label}}",
     search: "Buscar...",
     create: "Novo",
     new: "Novo",
@@ -424,7 +426,7 @@ export const ptBR = {
     addUrl: "Adicionar URL",
     uploadFile: "Enviar Arquivo",
     enterText: "Inserir Texto",
-    processDescription: "O conteúdo será processado e analisado por IA.",
+    processDescription: "Escolha os cadernos que receberão as fontes e confira as transformações com IA e a indexação para pesquisa.",
     processingFiles: "Processando seus arquivos...",
     titleRequired: "Um título é obrigatório para conteúdo de texto",
     titleGenerated: "Se deixado vazio, um título será gerado a partir do conteúdo",

@@ -21,6 +21,8 @@ export const jaJP = {
     voiceLoadError: "音声を読み込めません。画面端の Nimi ボタンから音声合成モデルを確認してください。",
   },
   common: {
+    expandPanel: "{{label}}を展開",
+    collapsePanel: "{{label}}を折りたたむ",
     search: "検索...",
     create: "新規",
     new: "新規",
@@ -424,7 +426,7 @@ export const jaJP = {
     addUrl: "URLを追加",
     uploadFile: "ファイルをアップロード",
     enterText: "テキストを入力",
-    processDescription: "コンテンツはAIによって処理・分析されます。",
+    processDescription: "追加先のノートブックを選び、AI 変換と検索インデックスの設定を確認します。",
     processingFiles: "ファイルを処理中...",
     titleRequired: "テキストコンテンツにはタイトルが必要です",
     titleGenerated: "空欄の場合、コンテンツからタイトルが自動生成されます",

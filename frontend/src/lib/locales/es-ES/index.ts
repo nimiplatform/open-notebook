@@ -21,6 +21,8 @@ export const esES = {
     voiceLoadError: "No se pudieron cargar las voces. Revisa el modelo de síntesis de voz con el botón lateral de Nimi.",
   },
   common: {
+    expandPanel: "Expandir {{label}}",
+    collapsePanel: "Contraer {{label}}",
     search: "Buscar...",
     create: "Nuevo",
     new: "Nuevo",
@@ -424,7 +426,7 @@ export const esES = {
     addUrl: "Agregar URL",
     uploadFile: "Subir archivo",
     enterText: "Ingresar texto",
-    processDescription: "El contenido será procesado y analizado por IA.",
+    processDescription: "Elige los cuadernos a los que añadir las fuentes y revisa las transformaciones con IA y la indexación para búsquedas.",
     processingFiles: "Procesando tus archivos...",
     titleRequired: "Se requiere un título para el contenido de texto",
     titleGenerated: "Si se deja vacío, se generará un título a partir del contenido",

@@ -21,6 +21,8 @@ export const zhCN = {
     voiceLoadError: "无法加载音色。请用侧边的 Nimi 按钮检查配音模型。",
   },
   common: {
+    expandPanel: "展开{{label}}",
+    collapsePanel: "收起{{label}}",
     search: "搜索...",
     create: "新建",
     new: "新建",
@@ -424,7 +426,7 @@ export const zhCN = {
     addUrl: "添加 URL",
     uploadFile: "上传文件",
     enterText: "输入文本",
-    processDescription: "内容将经过处理并由 AI 分析。",
+    processDescription: "选择要添加到的笔记本，再核对 AI 转换和搜索索引设置。",
     processingFiles: "正在处理您的文件...",
     titleRequired: "文本内容必须提供标题",
     titleGenerated: "如果留空，将根据内容自动生成标题",

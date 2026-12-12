@@ -21,6 +21,8 @@ export const plPL = {
     voiceLoadError: "Nie udało się wczytać głosów. Sprawdź model syntezy mowy przyciskiem Nimi z boku ekranu.",
   },
   common: {
+    expandPanel: "Rozwiń panel „{{label}}”",
+    collapsePanel: "Zwiń panel „{{label}}”",
     search: "Szukaj...",
     create: "Nowy",
     new: "Nowy",
@@ -424,7 +426,7 @@ export const plPL = {
     addUrl: "Dodaj adres URL",
     uploadFile: "Prześlij plik",
     enterText: "Wpisz tekst",
-    processDescription: "Treść zostanie przetworzona i przeanalizowana przez AI.",
+    processDescription: "Wybierz notatniki, do których chcesz dodać źródła, a następnie sprawdź ustawienia przekształceń AI i indeksowania.",
     processingFiles: "Przetwarzanie plików...",
     titleRequired: "Tytuł jest wymagany dla treści tekstowej",
     titleGenerated: "Jeśli pozostawisz puste, tytuł zostanie wygenerowany na podstawie treści",

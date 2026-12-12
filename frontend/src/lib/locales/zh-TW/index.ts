@@ -21,6 +21,8 @@ export const zhTW = {
     voiceLoadError: "無法載入聲音。請用側邊的 Nimi 按鈕檢查配音模型。",
   },
   common: {
+    expandPanel: "展開{{label}}",
+    collapsePanel: "收合{{label}}",
     search: "搜尋...",
     create: "新增",
     new: "新建",
@@ -424,7 +426,7 @@ export const zhTW = {
     addUrl: "新增 URL",
     uploadFile: "上傳檔案",
     enterText: "輸入文字",
-    processDescription: "內容將經過處理並由 AI 分析。",
+    processDescription: "選擇要加入的筆記本，再確認 AI 轉換與搜尋索引設定。",
     processingFiles: "正在處理您的檔案...",
     titleRequired: "文字內容必須提供標題",
     titleGenerated: "如果留空，將根據內容自動生成標題",

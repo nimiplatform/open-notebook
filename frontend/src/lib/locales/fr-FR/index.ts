@@ -21,6 +21,8 @@ export const frFR = {
     voiceLoadError: "Impossible de charger les voix. Vérifiez le modèle de synthèse vocale avec le bouton Nimi sur le côté.",
   },
   common: {
+    expandPanel: "Développer {{label}}",
+    collapsePanel: "Réduire {{label}}",
     search: "Recherche...",
     create: "Créer",
     new: "Nouveau",
@@ -424,7 +426,7 @@ export const frFR = {
     addUrl: "Ajouter une URL",
     uploadFile: "Télécharger un fichier",
     enterText: "Saisir du texte",
-    processDescription: "Le contenu sera traité et analysé par l'IA.",
+    processDescription: "Choisissez les carnets de destination, puis vérifiez les transformations par IA et l’indexation pour la recherche.",
     processingFiles: "Traitement de vos fichiers...",
     titleRequired: "Un titre est requis pour le contenu textuel",
     titleGenerated: "Si laissé vide, un titre sera généré à partir du contenu",
