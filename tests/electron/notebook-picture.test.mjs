@@ -85,12 +85,55 @@ test('transcribes audio by uploading an artifact and submitting inputs with the 
       cancel: async () => ({ job: completedJob }),
     },
   } };
+  let revision = 'local-a';
+  services.aiConfig = { get: async ({ slotId }) => {
+    assert.equal(slotId, 'transcribe');
+    return { revision: '1', effectiveSelections: [{ capabilityContract: 'audio.transcribe', state: 'ready',
+      resource: { oneofKind: 'local', local: { loadoutRef: 'audio' } }, localLoadoutRevision: revision }] };
+  } };
+  const plan = await notebookAI(services, 'sources.transcriptionPlan', {}, signal, () => {});
   const result = await notebookAI(services, 'sources.transcribe', {
+    version: plan.version,
     audio: wav.toString('base64'),
     language: 'en',
   }, signal, () => {});
   assert.equal(submittedSpec.type, 'speech-transcribe');
   assert.deepEqual(submittedSpec.inputs, [{ role: 'source', mediaKind: 'audio', ref: { artifactId: 'uploaded-wav-1' } }]);
-  assert.deepEqual(submittedOptions, { selection: { slotId: 'transcribe' } });
+  assert.deepEqual(submittedOptions, { selection: {
+    slotId: 'transcribe', expectedRevision: '1', expectedLocalLoadoutRef: 'audio', expectedLocalLoadoutRevision: 'local-a',
+  } });
+  revision = 'local-b';
+  await assert.rejects(notebookAI(services, 'sources.transcribe', {
+    version: plan.version, audio: wav.toString('base64'),
+  }, signal, () => {}), /model changed/);
+  const retry = await notebookAI(services, 'sources.transcriptionPlan', {}, signal, () => {});
+  assert.notEqual(retry.version, plan.version);
   assert.equal(result.text, 'Spoken research summary');
+});
+
+test('a podcast pins writing and speech separately before the first outline', async () => {
+  const signal = new AbortController().signal;
+  const revisions = { main: 'one', speech: 'two' };
+  const services = {
+    aiConfig: { get: async ({ slotId }) => ({
+      revision: revisions[slotId], effectiveSelections: [{
+        capabilityContract: slotId === 'main' ? 'text.generate' : 'audio.synthesize', state: 'ready',
+      }],
+    }) },
+    ai: { scenario: { execute: async (_, options) => {
+      assert.deepEqual(options.selection, { slotId: 'main', expectedRevision: 'one' });
+      return { output: { type: 'text-generate', finishReason: 'stop', items: [{ type: 'text', text: 'outline' }] } };
+    } } },
+  };
+  const run = (op, input) => notebookAI(services, op, input, signal, () => {});
+  const plan = await run('podcast.plan', {});
+  revisions.speech = 'three';
+  const writing = { messages: [{ role: 'user', text: 'outline' }], podcastVersion: plan.writing };
+  assert.equal((await run('research.complete', writing)).text, 'outline');
+  await assert.rejects(run('podcast.speak', { text: 'line', version: plan.speech }), /model changed/);
+  revisions.main = 'four';
+  await assert.rejects(run('research.complete', writing), /model changed/);
+  const retry = await run('podcast.plan', {});
+  assert.notEqual(retry.writing, plan.writing);
+  assert.notEqual(retry.speech, plan.speech);
 });

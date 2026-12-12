@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useMemo } from 'react'
+import { useEffect, useId } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -12,24 +12,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   useCreateTransformation,
   useUpdateTransformation,
   useTransformation,
 } from '@/lib/hooks/use-transformations'
-import { useModels } from '@/lib/hooks/use-models'
 import { Transformation } from '@/lib/types/transformations'
 import { useQueryClient } from '@tanstack/react-query'
 import { TRANSFORMATION_QUERY_KEYS } from '@/lib/hooks/use-transformations'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
-const DEFAULT_MODEL_VALUE = '__default_transformation_model__'
 
 const transformationSchema = z.object({
   name: z.string().min(1),
@@ -55,16 +46,10 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
   const defaultId = useId()
   const descriptionId = useId()
   const promptId = useId()
-  const modelId = useId()
   const isEditing = Boolean(transformation)
   const { data: fetchedTransformation, isLoading } = useTransformation(transformation?.id ?? '', {
     enabled: open && Boolean(transformation?.id),
   })
-  const { data: models = [], isLoading: isLoadingModels } = useModels()
-  const languageModels = useMemo(
-    () => models.filter((model) => model.type === 'language'),
-    [models]
-  )
   const createTransformation = useCreateTransformation()
   const updateTransformation = useUpdateTransformation()
   const queryClient = useQueryClient()
@@ -203,41 +188,6 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
                       )}
                     />
                   </div>
-                  {(languageModels.length > 1 || (fetchedTransformation ?? transformation)?.model_id) && <div>
-                    <Label htmlFor={modelId} className="text-sm font-medium">
-                      {t('transformations.model')}
-                    </Label>
-                    <Controller
-                      control={control}
-                      name="model_id"
-                      render={({ field }) => (
-                        <Select
-                          name={field.name}
-                          value={field.value ?? DEFAULT_MODEL_VALUE}
-                          onValueChange={(value) =>
-                            field.onChange(
-                              value === DEFAULT_MODEL_VALUE ? null : value
-                            )
-                          }
-                          disabled={isLoadingModels}
-                        >
-                          <SelectTrigger id={modelId} className="w-full">
-                            <SelectValue placeholder={t('transformations.selectModel')} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value={DEFAULT_MODEL_VALUE}>
-                              {t('transformations.systemDefault')}
-                            </SelectItem>
-                            {languageModels.map((model) => (
-                              <SelectItem key={model.id} value={model.id}>
-                                {model.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                  </div>}
                 </div>
 
                 <div className="flex items-center gap-2">

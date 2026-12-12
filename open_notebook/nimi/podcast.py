@@ -19,6 +19,7 @@ async def create_notebook_podcast(
     names = [speaker["name"] for speaker in speakers]
     if not 1 <= len(names) <= 4 or len(set(names)) != len(names):
         raise ValueError("Choose one to four speakers with unique names")
+    plan = await request("podcast.plan", {})
     model = await provision_langchain_model(
         content,
         episode_profile.outline_llm,
@@ -36,7 +37,7 @@ async def create_notebook_podcast(
     prompt = Prompter(prompt_template="podcast/outline", parser=outline_parser).render(
         data=data
     )
-    output = await model.ainvoke(prompt)
+    output = await model.ainvoke(prompt, podcast_version=plan["writing"])
     outline = outline_parser.parse(
         clean_thinking_content(extract_text_content(output.content))
     )
@@ -70,7 +71,7 @@ async def create_notebook_podcast(
         prompt = Prompter(prompt_template="podcast/transcript", parser=parser).render(
             data=data
         )
-        response = await model.ainvoke(prompt)
+        response = await model.ainvoke(prompt, podcast_version=plan["writing"])
         part = parser.parse(
             clean_thinking_content(extract_text_content(response.content))
         )
@@ -87,6 +88,7 @@ async def create_notebook_podcast(
         audio = await request(
             "podcast.speak",
             {
+                "version": plan["speech"],
                 "text": dialogue["dialogue"],
                 "voice": voices[dialogue["speaker"]],
                 "language": episode_profile.language or "",

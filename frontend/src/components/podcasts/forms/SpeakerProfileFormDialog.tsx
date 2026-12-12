@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect } from 'react'
+import { ModelAction } from '@/components/nimi/ModelAction'
 import { useNotebookVoices } from '@/lib/hooks/use-notebook-slot'
-import { useModels } from '@/lib/hooks/use-models'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import type { FieldErrorsImpl } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -26,7 +26,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
-import { ModelSelector } from '@/components/common/ModelSelector'
 
 import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -73,9 +72,6 @@ export function SpeakerProfileFormDialog({
   initialData,
 }: SpeakerProfileFormDialogProps) {
   const { t } = useTranslation()
-  const { data: models = [] } = useModels()
-  const choices = models.filter(model => model.type === 'text_to_speech')
-  const onlyVoiceModel = choices.length === 1 ? choices[0].id : undefined
   const { data: voices = [], isError, isPending, refetch } = useNotebookVoices(open)
   const createProfile = useCreateSpeakerProfile()
   const updateProfile = useUpdateSpeakerProfile()
@@ -85,7 +81,7 @@ export function SpeakerProfileFormDialog({
       return {
         name: initialData.name,
         description: initialData.description ?? '',
-        voice_model: initialData.voice_model ?? '',
+        voice_model: initialData.voice_model || 'model:nimi_text_to_speech',
         speakers: initialData.speakers?.map((speaker) => ({
           ...speaker,
           voice_model: speaker.voice_model ?? null,
@@ -96,7 +92,7 @@ export function SpeakerProfileFormDialog({
     return {
       name: '',
       description: '',
-      voice_model: '',
+      voice_model: 'model:nimi_text_to_speech',
       speakers: [{ ...EMPTY_SPEAKER }],
     }
   }, [initialData])
@@ -105,8 +101,6 @@ export function SpeakerProfileFormDialog({
     control,
     register,
     handleSubmit,
-    getValues,
-    setValue,
     reset,
     formState: { errors },
   } = useForm<SpeakerProfileFormValues>({
@@ -133,10 +127,6 @@ export function SpeakerProfileFormDialog({
     }
     reset(getDefaults())
   }, [open, reset, getDefaults])
-
-  useEffect(() => {
-    if (open && onlyVoiceModel && !getValues('voice_model')) setValue('voice_model', onlyVoiceModel)
-  }, [open, onlyVoiceModel, getDefaults, getValues, setValue])
 
   const onSubmit = async (values: SpeakerProfileFormValues) => {
     const payload = {
@@ -197,29 +187,10 @@ export function SpeakerProfileFormDialog({
             </div>
           </div>
 
-          {(!onlyVoiceModel || (initialData?.voice_model && initialData.voice_model !== onlyVoiceModel)) && (
-            <Controller
-              control={control}
-              name="voice_model"
-              render={({ field }) => (
-                <div>
-                  <ModelSelector
-                    label={`${t('podcasts.voiceModel')} *`}
-                    modelType="text_to_speech"
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('podcasts.selectVoiceModel')}
-                  />
-                  {errors.voice_model && (
-                    <p className="text-xs text-destructive mt-1">{errors.voice_model.message}</p>
-                  )}
-                </div>
-              )}
-            />
-          )}
           {isError && (
             <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
               {t('nimi.voiceLoadError')}
+              <ModelAction slotId="speech" />
               <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
                 {t('common.retry')}
               </Button>
@@ -337,21 +308,6 @@ export function SpeakerProfileFormDialog({
                     </p>
                   ) : null}
                 </div>
-                {choices.length > 1 && <Controller
-                  control={control}
-                  name={`speakers.${index}.voice_model` as const}
-                  render={({ field: vmField }) => (
-                    <div>
-                      <ModelSelector
-                        label={t('podcasts.perSpeakerTtsOverride')}
-                        modelType="text_to_speech"
-                        value={vmField.value ?? ''}
-                        onChange={(v) => vmField.onChange(v || null)}
-                        placeholder={t('podcasts.useProfileDefault')}
-                      />
-                    </div>
-                  )}
-                />}
               </div>
             ))}
 

@@ -3,6 +3,14 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 export type Theme = 'light' | 'dark' | 'system'
 
+export function applyTheme(value: 'light' | 'dark') {
+  const root = window.document.documentElement
+  root.classList.remove('light', 'dark')
+  root.classList.add(value)
+  root.dataset.theme = value
+  root.dataset.nimiScheme = value
+}
+
 interface ThemeState {
   theme: Theme
   hasHydrated: boolean
@@ -29,12 +37,7 @@ export const useThemeStore = create<ThemeState>()(
         
         // Apply theme to document immediately
         if (typeof window !== 'undefined') {
-          const root = window.document.documentElement
-          const effectiveTheme = theme === 'system' ? get().getSystemTheme() : theme
-          
-          root.classList.remove('light', 'dark')
-          root.classList.add(effectiveTheme)
-          root.setAttribute('data-theme', effectiveTheme)
+          applyTheme(get().getEffectiveTheme())
         }
       },
       

@@ -15,6 +15,11 @@ from content_core.content.identification import get_file_type
 from content_core.processors.url import detect_remote_mime
 from content_core.processors.url.reddit import is_reddit_post
 
+from open_notebook.exceptions import (
+    ConfigurationError,
+    ExternalServiceError,
+    IncompleteGenerationError,
+)
 from open_notebook.nimi.channel import request
 from open_notebook.nimi.pictures import PICTURE_TYPES, picture_descriptions
 
@@ -42,6 +47,10 @@ async def ffmpeg(*args):
 
 
 async def transcribe(path: str) -> ExtractionOutput:
+    try:
+        plan = await request("sources.transcriptionPlan", {})
+    except (ExternalServiceError, TimeoutError) as error:
+        raise ConfigurationError(f"Cannot start transcription: {error}") from error
     with tempfile.TemporaryDirectory() as directory:
         # 240-second mono WAV clips fit the finite Nimi transcription contract.
         await ffmpeg(
@@ -61,13 +70,23 @@ async def transcribe(path: str) -> ExtractionOutput:
             Path(directory) / "%06d.wav",
         )
         texts = []
-        for clip in sorted(Path(directory).glob("*.wav")):
-            result = await request(
-                "sources.transcribe",
-                {"audio": base64.b64encode(clip.read_bytes()).decode("ascii")},
-            )
-            if result["status"] == "transcribed":
-                texts.append(result["text"])
+        try:
+            for clip in sorted(Path(directory).glob("*.wav")):
+                result = await request(
+                    "sources.transcribe",
+                    {
+                        "audio": base64.b64encode(clip.read_bytes()).decode("ascii"),
+                        "version": plan["version"],
+                    },
+                )
+                if result["status"] == "transcribed":
+                    texts.append(result["text"])
+        except (ExternalServiceError, TimeoutError) as error:
+            # The source worker retries database conflicts. A new attempt here
+            # could repeat paid clips and silently pick up a different model.
+            raise IncompleteGenerationError(
+                f"Transcription stopped: {error}. Review the source before retrying."
+            ) from error
         if not texts:
             raise ValueError("No speech was found in this source")
         return ExtractionOutput(

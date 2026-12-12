@@ -3,6 +3,7 @@ import { isNotebookMobile } from '@/mobile/bridge'
 
 import { memo, useCallback, useState, useRef, useEffect, useId } from 'react'
 import { Button } from '@/components/ui/button'
+import { ModelAction } from '@/components/nimi/ModelAction'
 import { useNotebookModel } from '@/lib/hooks/use-notebook-slot'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -16,7 +17,6 @@ import {
   SourceChatContextIndicator,
   BaseChatSession
 } from '@/lib/types/api'
-import { ModelSelector } from './ModelSelector'
 import { ContextIndicator } from '@/components/common/ContextIndicator'
 import { SessionManager } from '@/components/sources/SessionManager'
 import { MessageActions } from '@/components/sources/MessageActions'
@@ -41,7 +41,6 @@ interface ChatPanelProps {
   // Resolves to false when the send failed
   onSendMessage: (message: string, modelOverride?: string) => Promise<boolean>
   modelOverride?: string
-  onModelChange?: (model?: string) => void
   // Session management props
   sessions?: BaseChatSession[]
   currentSessionId?: string | null
@@ -65,7 +64,6 @@ export function ChatPanel({
   contextIndicators,
   onSendMessage,
   modelOverride,
-  onModelChange,
   sessions = [],
   currentSessionId,
   onCreateSession,
@@ -225,7 +223,6 @@ export function ChatPanel({
           onSendMessage={onSendMessage}
           isStreaming={isStreaming}
           modelOverride={modelOverride}
-          onModelChange={onModelChange}
         />
       </CardContent>
     </Card>
@@ -240,14 +237,12 @@ interface ChatComposerProps {
   onSendMessage: (message: string, modelOverride?: string) => Promise<boolean>
   isStreaming: boolean
   modelOverride?: string
-  onModelChange?: (model?: string) => void
 }
 
 function ChatComposer({
   onSendMessage,
   isStreaming,
   modelOverride,
-  onModelChange
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const chatInputId = useId()
@@ -290,12 +285,11 @@ function ChatComposer({
 
   return (
     <div className="flex-shrink-0 p-4 space-y-3 border-t">
-      {onModelChange && (
-        <ModelSelector currentModel={modelOverride} onModelChange={onModelChange} disabled={isStreaming} />
-      )}
-
       {(noChatModel || unavailable) && (
-        <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
+          <ModelAction slotId="main" />
+        </div>
       )}
 
       <div className="flex gap-2 items-end min-w-0">

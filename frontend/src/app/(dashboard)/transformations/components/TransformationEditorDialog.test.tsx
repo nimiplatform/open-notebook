@@ -34,10 +34,6 @@ vi.mock('@/lib/hooks/use-transformations', () => ({
   TRANSFORMATION_QUERY_KEYS: { transformation: (id: string) => ['transformations', id] },
 }))
 
-vi.mock('@/lib/hooks/use-models', () => ({
-  useModels: () => ({ data: [], isLoading: false }),
-}))
-
 vi.mock('@/components/ui/markdown-editor', () => ({
   MarkdownEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <textarea aria-label="prompt" value={value} onChange={(e) => onChange(e.target.value)} />

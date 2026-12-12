@@ -84,7 +84,10 @@ class NotebookLanguageModel(BaseChatModel):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         if stop:
             raise ValueError("Notebook stop sequences are not configured")
-        result = await request("research.complete", self._payload(messages))
+        payload = self._payload(messages)
+        if "podcast_version" in kwargs:
+            payload["podcastVersion"] = kwargs["podcast_version"]
+        result = await request("research.complete", payload)
         message = AIMessage(
             content=result["text"],
             additional_kwargs={

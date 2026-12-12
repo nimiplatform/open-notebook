@@ -27,6 +27,7 @@ import { CreateSourceRequest, DuplicateSourceInfo } from '@/lib/types/api'
 import { sourcesApi } from '@/lib/api/sources'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { sourceDraft, rememberSourceDraft, isNotebookMobile } from '@/mobile/bridge'
+import { MissingModelAction } from '@/components/nimi/ModelAction'
 import { sourceFileList } from '@/mobile/SourceFileInput'
 import { getApiUrl } from '@/lib/config'
 import { filesTooLargeForProxy, PROXY_UPLOAD_DOCS_URL, uploadsUseFrontendProxy } from '@/lib/upload-proxy'
@@ -708,6 +709,9 @@ export function AddSourceDialog({
                 loading={transformationsLoading}
                 settings={settings}
               />
+            )}
+            {parsedFiles.some(file => /^(audio|video)\//.test(file.type)) && (
+              <MissingModelAction slotId="transcribe" />
             )}
           </WizardContainer>
 

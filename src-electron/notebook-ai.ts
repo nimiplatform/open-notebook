@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
 import type { NimiLocalAppScenarioJobSpec, NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
 import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app';
@@ -8,6 +9,32 @@ function continuityPayload(value: unknown): number[] {
   const bytes = Buffer.from(value, 'base64');
   if (bytes.toString('base64') !== value) throw new Error('Invalid notebook continuity encoding');
   return Array.from(bytes);
+}
+
+const taskCapabilities = { main: 'text.generate', speech: 'audio.synthesize', transcribe: 'audio.transcribe' };
+
+// The worker carries only this task's version. The host retains ownership of
+// slot selection and sends the actual expectation to Runtime on every call.
+async function taskSelection(services: NimiElectronAppBusinessServices, slotId: keyof typeof taskCapabilities, signal: AbortSignal) {
+  const snapshot = await services.aiConfig.get({ slotId });
+  signal.throwIfAborted();
+  const choice = snapshot.effectiveSelections.find(item => item.capabilityContract === taskCapabilities[slotId]);
+  if (choice?.state !== 'ready' || !snapshot.revision) throw new Error('Choose an available model in Nimi Center.');
+  const selection = {
+    slotId, expectedRevision: snapshot.revision,
+    ...(choice.resource?.oneofKind === 'local' && choice.localLoadoutRevision && {
+      expectedLocalLoadoutRef: choice.resource.local.loadoutRef,
+      expectedLocalLoadoutRevision: choice.localLoadoutRevision,
+    }),
+  };
+  const version = createHash('sha256').update(JSON.stringify(selection)).digest('hex');
+  return { selection, version };
+}
+
+async function confirmedSelection(services: NimiElectronAppBusinessServices, slotId: keyof typeof taskCapabilities, version: unknown, signal: AbortSignal) {
+  const current = await taskSelection(services, slotId, signal);
+  if (version !== current.version) throw new Error('The model changed during this task. Review the saved work and start a new task.');
+  return current.selection;
 }
 
 // These are private callbacks of the supervised notebook worker. There is no
@@ -24,14 +51,25 @@ export async function notebookAI(
   const data = value as Record<string, unknown>;
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid notebook callback');
   const fields: Record<string, readonly string[]> = {
-    'research.complete': ['messages', 'maxTokens', 'temperature', 'responseFormat'],
+    'sources.transcriptionPlan': [],
+    'podcast.plan': [],
+    'research.complete': ['messages', 'maxTokens', 'temperature', 'responseFormat', 'podcastVersion'],
     'sources.describePicture': ['image', 'prompt'],
     'sources.embed': ['texts', 'purpose'],
-    'sources.transcribe': ['audio', 'language'],
-    'podcast.speak': ['text', 'voice', 'language'],
+    'sources.transcribe': ['audio', 'language', 'version'],
+    'podcast.speak': ['text', 'voice', 'language', 'version'],
   };
   const allowed = fields[operation];
   if (!allowed || Object.keys(data).some(key => !allowed.includes(key))) throw new Error('Invalid notebook callback fields');
+  if (operation === 'sources.transcriptionPlan') {
+    return { version: (await taskSelection(services, 'transcribe', signal)).version };
+  }
+  if (operation === 'podcast.plan') {
+    const [writing, speech] = await Promise.all([
+      taskSelection(services, 'main', signal), taskSelection(services, 'speech', signal),
+    ]);
+    return { writing: writing.version, speech: speech.version };
+  }
   if (operation === 'sources.describePicture') {
     if (typeof data.image !== 'string' || !data.image || data.image.length > 24 * 1024 * 1024 || typeof data.prompt !== 'string' || !data.prompt.trim()) {
       throw new Error('Invalid source picture description request');
@@ -70,7 +108,10 @@ export async function notebookAI(
       ...(data.temperature == null ? {} : { temperature: Number(data.temperature) }),
       ...(data.responseFormat == null ? {} : { responseFormat: data.responseFormat as NimiLocalAppTextTurnInput['responseFormat'] }),
     };
-    const result = await services.ai.scenario.execute({ type: 'text-generate', ...input }, { signal, selection: { slotId: 'main' } });
+    const selection = 'podcastVersion' in data
+      ? await confirmedSelection(services, 'main', data.podcastVersion, signal)
+      : { slotId: 'main' };
+    const result = await services.ai.scenario.execute({ type: 'text-generate', ...input }, { signal, selection });
     signal.throwIfAborted();
     if (result.output.type !== 'text-generate' || result.output.finishReason !== 'stop') throw new Error('Research response did not complete');
     const outputItems = result.output.items;
@@ -96,10 +137,12 @@ export async function notebookAI(
     return { vectors: result.output.vectors, spaceId: result.output.spaceId };
   }
   let spec: NimiLocalAppScenarioJobSpec;
+  let selection: Awaited<ReturnType<typeof confirmedSelection>>;
   if (operation === 'sources.transcribe') {
     if (typeof data.audio !== 'string' || data.audio.length > 44_800_000) throw new Error('Invalid transcription input');
     const bytes = Buffer.from(data.audio, 'base64');
     if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Transcription clip exceeds 32 MiB');
+    selection = await confirmedSelection(services, 'transcribe', data.version, signal);
     const uploaded = await services.ai.artifacts.uploadStream({ body: bytes, signal, mimeType: 'audio/wav' });
     signal.throwIfAborted();
     spec = {
@@ -112,6 +155,7 @@ export async function notebookAI(
     };
   } else if (operation === 'podcast.speak') {
     if (typeof data.text !== 'string' || !data.text.trim() || data.text.length > 32_000) throw new Error('Invalid podcast dialogue');
+    selection = await confirmedSelection(services, 'speech', data.version, signal);
     // Use the configured model's output format. Notebook decodes the returned
     // artifact and owns the final MP3 export after assembling all speakers.
     spec = {
@@ -125,9 +169,7 @@ export async function notebookAI(
       voiceRenderHints: null,
     };
   } else throw new Error('Unknown notebook business callback');
-  const submitted = await services.ai.scenarioJobs.submit(spec, {
-    selection: { slotId: operation === 'sources.transcribe' ? 'transcribe' : 'speech' },
-  });
+  const submitted = await services.ai.scenarioJobs.submit(spec, { selection });
   const jobId = submitted.job.jobId;
   const observation = {
     runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(services.ai) },

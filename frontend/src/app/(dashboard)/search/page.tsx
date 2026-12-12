@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/lib/navigation'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { AppShell } from '@/components/layout/AppShell'
@@ -14,15 +14,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Search, ChevronDown, AlertCircle, Settings, Save, MessageCircleQuestion } from 'lucide-react'
+import { Search, ChevronDown, AlertCircle, Save, MessageCircleQuestion } from 'lucide-react'
 import { useSearch } from '@/lib/hooks/use-search'
 import { useAsk } from '@/lib/hooks/use-ask'
-import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
+import { ModelAction } from '@/components/nimi/ModelAction'
+import { useModelDefaults } from '@/lib/hooks/use-models'
 import { useNotebookModel } from '@/lib/hooks/use-notebook-slot'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { StreamingResponse } from '@/components/search/StreamingResponse'
-import { AdvancedModelsDialog } from '@/components/search/AdvancedModelsDialog'
 import { SaveToNotebooksDialog } from '@/components/search/SaveToNotebooksDialog'
 import { NotebookScopeSelector } from '@/components/search/NotebookScopeSelector'
 
@@ -51,14 +51,6 @@ export default function SearchPage() {
   // Ask state
   const [askQuestion, setAskQuestion] = useState(urlMode === 'ask' ? urlQuery : '')
 
-  // Advanced models dialog
-  const [showAdvancedModels, setShowAdvancedModels] = useState(false)
-  const [customModels, setCustomModels] = useState<{
-    strategy: string
-    answer: string
-    finalAnswer: string
-  } | null>(null)
-
   // Save to notebooks dialog
   const [showSaveDialog, setShowSaveDialog] = useState(false)
 
@@ -66,26 +58,12 @@ export default function SearchPage() {
   const searchMutation = useSearch()
   const ask = useAsk()
   const { data: modelDefaults, isLoading: modelsLoading } = useModelDefaults()
-  const { data: availableModels } = useModels()
   const { openModal } = useModalManager()
-
-  const modelNameById = useMemo(() => {
-    if (!availableModels) {
-      return new Map<string, string>()
-    }
-    return new Map(availableModels.map((model) => [model.id, model.name]))
-  }, [availableModels])
-
-  const resolveModelName = (id?: string | null) => {
-    if (!id) return t('searchPage.notSet')
-    return modelNameById.get(id) ?? id
-  }
 
   const embedding = useNotebookModel('embed')
   const writing = useNotebookModel('main')
   const hasEmbeddingModel = !!modelDefaults?.default_embedding_model &&
     !embedding.offline && !embedding.unavailable && !embedding.checking
-  const modelChoices = (availableModels?.filter(model => model.type === 'language').length ?? 0) > 1
 
   // Ask runs on the tools model; like the backend, fall back to the chat model when none is set
   const defaultAskModel = modelDefaults?.default_tools_model || modelDefaults?.default_chat_model || ''
@@ -119,14 +97,14 @@ export default function SearchPage() {
   const handleAsk = useCallback(() => {
     if (!askQuestion.trim() || !canAsk) return
 
-    const models = customModels || {
+    const models = {
       strategy: defaultAskModel,
       answer: defaultAskModel,
       finalAnswer: defaultAskModel
     }
 
     ask.sendAsk(askQuestion, models, { notebookIds: scopeNotebookIds })
-  }, [askQuestion, canAsk, defaultAskModel, customModels, scopeNotebookIds, ask])
+  }, [askQuestion, canAsk, defaultAskModel, scopeNotebookIds, ask])
 
   // Auto-trigger search/ask when arriving with URL params
   useEffect(() => {
@@ -245,38 +223,10 @@ export default function SearchPage() {
                   <div className="flex items-center gap-2 p-3 text-sm text-warn bg-warn-tint rounded-md">
                     <AlertCircle className="h-4 w-4" />
                     <span>{t(hasEmbeddingModel ? 'chat.noChatModel' : 'searchPage.noEmbeddingModel')}</span>
+                    <ModelAction slotId={hasEmbeddingModel ? 'main' : 'embed'} />
                   </div>
                 ) : (
                   <>
-                    {modelChoices && <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs text-muted-foreground">
-                          {customModels ? t('searchPage.usingCustomModels') : t('searchPage.usingDefaultModels')}
-                        </Label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowAdvancedModels(true)}
-                          disabled={ask.isStreaming}
-                          className="h-auto py-1 px-2"
-                        >
-                          <Settings className="h-3 w-3 mr-1" />
-                          {t('searchPage.advanced')}
-                        </Button>
-                      </div>
-                      <div className="flex gap-2 text-xs flex-wrap">
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {t('searchPage.strategy')}: {resolveModelName(customModels?.strategy || defaultAskModel)}
-                        </Badge>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {t('searchPage.answer')}: {resolveModelName(customModels?.answer || defaultAskModel)}
-                        </Badge>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {t('searchPage.final')}: {resolveModelName(customModels?.finalAnswer || defaultAskModel)}
-                        </Badge>
-                      </div>
-                    </div>}
-
                     <div className="flex flex-col sm:flex-row gap-2">
                       <Button
                         onClick={handleAsk}
@@ -314,18 +264,6 @@ export default function SearchPage() {
                   answers={ask.answers}
                   finalAnswer={ask.finalAnswer}
                 />
-
-                {/* Advanced Models Dialog */}
-                {modelChoices && <AdvancedModelsDialog
-                  open={showAdvancedModels}
-                  onOpenChange={setShowAdvancedModels}
-                  defaultModels={{
-                    strategy: customModels?.strategy || defaultAskModel,
-                    answer: customModels?.answer || defaultAskModel,
-                    finalAnswer: customModels?.finalAnswer || defaultAskModel
-                  }}
-                  onSave={setCustomModels}
-                />}
 
                 {/* Save to Notebooks Dialog */}
                 {ask.finalAnswer && (
@@ -405,6 +343,7 @@ export default function SearchPage() {
                       <div className="flex items-center gap-2 text-sm text-warn">
                         <AlertCircle className="h-4 w-4" />
                         <span>{t('searchPage.vectorSearchWarning')}</span>
+                        <ModelAction slotId="embed" />
                       </div>
                     )}
                     <RadioGroup

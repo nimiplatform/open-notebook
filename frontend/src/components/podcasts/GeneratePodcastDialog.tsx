@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { useQueries } from '@tanstack/react-query'
 
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
+import { MissingModelAction } from '@/components/nimi/ModelAction'
 import { useEpisodeProfiles, useGeneratePodcast } from '@/lib/hooks/use-podcasts'
 import { chatApi } from '@/lib/api/chat'
 import { sourcesApi } from '@/lib/api/sources'
@@ -580,6 +581,8 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
             </div>
 
             <div className="flex flex-col gap-3">
+              <MissingModelAction slotId="main" />
+              <MissingModelAction slotId="speech" />
               <Button
                 onClick={handleSubmit}
                 disabled={isSubmitting}

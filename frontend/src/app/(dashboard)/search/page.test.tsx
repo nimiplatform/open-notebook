@@ -25,26 +25,6 @@ vi.mock('@/components/search/StreamingResponse', () => ({
   StreamingResponse: () => null,
 }))
 
-// Stands in for the dialog: exposes its initial values and a button that saves custom models
-vi.mock('@/components/search/AdvancedModelsDialog', () => ({
-  AdvancedModelsDialog: ({
-    defaultModels,
-    onSave,
-  }: {
-    defaultModels: { strategy: string; answer: string; finalAnswer: string }
-    onSave: (models: { strategy: string; answer: string; finalAnswer: string }) => void
-  }) => (
-    <div>
-      <span data-testid="advanced-defaults">{JSON.stringify(defaultModels)}</span>
-      <button
-        onClick={() => onSave({ strategy: 'model:custom-s', answer: 'model:custom-a', finalAnswer: 'model:custom-f' })}
-      >
-        save custom models
-      </button>
-    </div>
-  ),
-}))
-
 vi.mock('@/components/search/SaveToNotebooksDialog', () => ({
   SaveToNotebooksDialog: () => null,
 }))
@@ -59,13 +39,6 @@ vi.mock('@/lib/hooks/use-ask', () => ({
 
 vi.mock('@/lib/hooks/use-models', () => ({
   useModelDefaults: vi.fn(),
-  useModels: () => ({
-    data: [
-      { id: 'model:chat', type: 'language', name: 'chat-model' },
-      { id: 'model:tools', type: 'language', name: 'tools-model' },
-    ],
-    isLoading: false,
-  }),
 }))
 
 vi.mock('@/lib/hooks/use-modal-manager', () => ({
@@ -238,14 +211,6 @@ describe('SearchPage', () => {
         { strategy: 'model:tools', answer: 'model:tools', finalAnswer: 'model:tools' },
         { notebookIds: [] }
       )
-      expect(screen.getByText('searchPage.strategy: tools-model')).toBeInTheDocument()
-      expect(screen.getByText('searchPage.answer: tools-model')).toBeInTheDocument()
-      expect(screen.getByText('searchPage.final: tools-model')).toBeInTheDocument()
-      expect(JSON.parse(screen.getByTestId('advanced-defaults').textContent ?? '')).toEqual({
-        strategy: 'model:tools',
-        answer: 'model:tools',
-        finalAnswer: 'model:tools',
-      })
     })
 
     it('falls back to the chat model when no tools model is set', () => {
@@ -259,7 +224,6 @@ describe('SearchPage', () => {
         { strategy: 'model:chat', answer: 'model:chat', finalAnswer: 'model:chat' },
         { notebookIds: [] }
       )
-      expect(screen.getByText('searchPage.strategy: chat-model')).toBeInTheDocument()
     })
 
     it('runs on the tools model even when no chat model is set', () => {
@@ -275,18 +239,5 @@ describe('SearchPage', () => {
       )
     })
 
-    it('lets models picked in Advanced override the defaults', () => {
-      mockModelDefaults({ default_chat_model: 'model:chat', default_tools_model: 'model:tools' })
-      render(<SearchPage />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'save custom models' }))
-      askQuestion()
-
-      expect(sendAsk).toHaveBeenCalledWith(
-        'What is new?',
-        { strategy: 'model:custom-s', answer: 'model:custom-a', finalAnswer: 'model:custom-f' },
-        { notebookIds: [] }
-      )
-    })
   })
 })

@@ -34,13 +34,6 @@ vi.mock('@/lib/hooks/use-podcasts', () => ({
   useLanguages: () => ({ data: languagesState.data }),
 }))
 
-vi.mock('@/lib/hooks/use-models', () => ({
-  useModels: () => ({
-    data: [{ id: 'model:nimi_language', name: 'Nimi · language', provider: 'nimi', type: 'language' }],
-    isLoading: false,
-  }),
-}))
-
 function DialogHarness() {
   const [open, setOpen] = useState(true)
   return (
@@ -73,7 +66,7 @@ describe('EpisodeProfileFormDialog language menu & Escape behavior', () => {
     document.body.style.pointerEvents = ''
   })
 
-  it('uses the available writing model for both podcast steps without requiring duplicate selections', async () => {
+  it('keeps both writing task references without a model list', async () => {
     render(<DialogHarness />)
     fireEvent.change(screen.getByLabelText(/podcasts\.profileName/), { target: { value: 'Research weekly' } })
     fireEvent.change(screen.getByLabelText(/podcasts\.defaultBriefingTitle/), { target: { value: 'Explain the results' } })

@@ -5,7 +5,7 @@ Keep your sources, questions and notes together. Turn a collection of articles, 
 ## Start with a source
 
 1. Open **Open Notebook** in Nimi Home and grant access. In **Notebooks**, create a notebook and add a document, a link or pasted text.
-2. Use the **Nimi button on the side** to choose a writing model. For each source, choose whether to include the full text, only its insights or nothing in the conversation.
+2. Open **Nimi Center** from the side to choose a writing model. When a task needs a model, its button opens the corresponding setting. For each source, choose whether to include the full text, only its insights or nothing in the conversation.
 3. Ask a question, open a citation to check the answer and save the parts you need as a note. Use **Transformations** to apply the same summary or analysis instructions to several sources.
 
 ## Search, transcribe and make a podcast

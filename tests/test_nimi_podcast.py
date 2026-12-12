@@ -56,9 +56,15 @@ async def test_wrong_outline_count_preserves_the_draft_before_failure(tmp_path):
         )
     )
     save = AsyncMock()
-    with patch(
-        "open_notebook.nimi.podcast.provision_langchain_model",
-        new=AsyncMock(return_value=model),
+    with (
+        patch(
+            "open_notebook.nimi.podcast.provision_langchain_model",
+            new=AsyncMock(return_value=model),
+        ),
+        patch(
+            "open_notebook.nimi.podcast.request",
+            new=AsyncMock(return_value={"writing": "draft", "speech": "read"}),
+        ),
     ):
         with pytest.raises(
             ValueError, match="Expected 3 podcast segments, but the model generated 1"
@@ -118,7 +124,10 @@ async def test_transcript_preserves_profile_language_and_speaker_voice(tmp_path)
         ),
         patch(
             "open_notebook.nimi.podcast.request",
-            new=AsyncMock(side_effect=ValueError("speech unavailable")),
+            new=AsyncMock(side_effect=[
+                {"writing": "draft", "speech": "read"},
+                ValueError("speech unavailable"),
+            ]),
         ) as speech,
     ):
         with pytest.raises(ValueError, match="speech unavailable"):
@@ -132,9 +141,58 @@ async def test_transcript_preserves_profile_language_and_speaker_voice(tmp_path)
             )
     assert len(model.ainvoke.await_args_list) == 4
     for call in model.ainvoke.await_args_list:
+        assert call.kwargs["podcast_version"] == "draft"
         assert "selected podcast language: fr-FR" in call.args[0]
     assert speech.await_args is not None
     assert speech.await_args.args == (
         "podcast.speak",
-        {"text": "Bonjour.", "voice": "selected-voice", "language": "fr-FR"},
+        {"text": "Bonjour.", "voice": "selected-voice", "language": "fr-FR", "version": "read"},
     )
+
+
+@pytest.mark.asyncio
+async def test_transcription_uses_one_version_per_explicit_task():
+    from open_notebook.nimi.media import transcribe
+
+    async def split(*args):
+        for i in (1, 2):
+            (args[-1].parent / f"{i}.wav").write_bytes(b"sample")
+
+    calls = []
+    versions = iter(["first", "retry"])
+
+    async def request(operation, data):
+        if operation == "sources.transcriptionPlan":
+            return {"version": next(versions)}
+        assert operation == "sources.transcribe"
+        calls.append(data["version"])
+        return {"status": "transcribed", "text": "done"}
+
+    with (
+        patch("open_notebook.nimi.media.ffmpeg", new=split),
+        patch("open_notebook.nimi.media.request", new=request),
+    ):
+        await transcribe("recording.wav")
+        await transcribe("recording.wav")
+    assert calls == ["first", "first", "retry", "retry"]
+
+
+@pytest.mark.asyncio
+async def test_changed_transcription_stops_worker_retries():
+    from open_notebook.exceptions import ExternalServiceError, IncompleteGenerationError
+    from open_notebook.nimi.media import transcribe
+
+    async def split(*args):
+        (args[-1].parent / "1.wav").write_bytes(b"sample")
+
+    with (
+        patch("open_notebook.nimi.media.ffmpeg", new=split),
+        patch(
+            "open_notebook.nimi.media.request",
+            new=AsyncMock(
+                side_effect=[{"version": "first"}, ExternalServiceError("model changed")]
+            ),
+        ),
+        pytest.raises(IncompleteGenerationError, match="model changed"),
+    ):
+        await transcribe("recording.wav")

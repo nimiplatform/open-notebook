@@ -69,6 +69,7 @@ function notebookMobileShellPreload(): Plugin {
 }
 
 export default defineConfig({
+  envDir: false,
   root: path.join(root, 'frontend/mobile'), publicDir: path.join(root, 'frontend/public'),
   plugins: [notebookMobileShellPreload(), react(), tailwindcss(), { name: 'notebook-mobile-no-next-server', resolveId(id) {
     if (id.startsWith('next/') || id === 'server-only') throw new Error(`Review the mobile consumer of ${id}; Next servers are not packaged in Android.`)

@@ -9,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Play, Loader2 } from 'lucide-react'
 import { Transformation } from '@/lib/types/transformations'
+import { ModelAction } from '@/components/nimi/ModelAction'
+import { useNotebookModel } from '@/lib/hooks/use-notebook-slot'
 import { useExecuteTransformation } from '@/lib/hooks/use-transformations'
-import { ModelSelector } from '@/components/common/ModelSelector'
-import { useModels } from '@/lib/hooks/use-models'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import ReactMarkdown from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
@@ -29,16 +29,14 @@ export function TransformationPlayground({ transformations, selectedTransformati
   const { t } = useTranslation()
   const [selectedId, setSelectedId] = useState(selectedTransformation?.id || '')
   const [inputText, setInputText] = useState('')
-  const [selectedModel, setModelId] = useState('')
-  const { data: models = [] } = useModels()
-  const choices = models.filter(model => model.type === 'language')
-  const modelId = choices.length === 1 ? choices[0].id : selectedModel
   const [output, setOutput] = useState('')
   
+  const writing = useNotebookModel('main')
+  const modelId = transformations?.find(item => item.id === selectedId)?.model_id || 'model:nimi_language'
   const executeTransformation = useExecuteTransformation()
 
   const handleExecute = async () => {
-    if (!selectedId || !modelId || !inputText.trim()) {
+    if (!selectedId || writing.unavailable || writing.checking || !inputText.trim()) {
       return
     }
 
@@ -51,7 +49,7 @@ export function TransformationPlayground({ transformations, selectedTransformati
     setOutput(result.output)
   }
 
-  const canExecute = selectedId && modelId && inputText.trim() && !executeTransformation.isPending
+  const canExecute = selectedId && !writing.unavailable && !writing.checking && inputText.trim() && !executeTransformation.isPending
 
   return (
     <div className="space-y-6">
@@ -78,18 +76,9 @@ export function TransformationPlayground({ transformations, selectedTransformati
                   ))}
                 </SelectContent>
               </Select>
+              {writing.unavailable && <ModelAction slotId="main" />}
             </div>
 
-            {choices.length !== 1 && <div>
-              <ModelSelector
-                label={t('transformations.model')}
-                name="model"
-                modelType="language"
-                value={modelId}
-                onChange={setModelId}
-                placeholder={t('transformations.selectModel')}
-              />
-            </div>}
           </div>
 
           <div>

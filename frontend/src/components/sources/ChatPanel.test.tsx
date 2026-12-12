@@ -34,6 +34,8 @@ describe('ChatPanel composer', () => {
 
   it('preserves a draft and enables send after the shell acquires a writing model', async () => {
     const shell = document.body.appendChild(document.createElement('nimi-shell'))
+    const openCenter = vi.fn()
+    Object.assign(shell, { openCenter })
     const controller = new AbortController()
     const get = vi.fn()
       .mockRejectedValueOnce(new Error('session-invalid'))
@@ -52,6 +54,8 @@ describe('ChatPanel composer', () => {
     try {
       fireEvent.change(getTextarea(), { target: { value: 'What is the source?' } })
       expect(await screen.findByText('chat.noChatModel')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'nimi.chooseWriting' }))
+      expect(openCenter).toHaveBeenCalledWith({ section: 'models', slotId: 'main' })
       const button = screen.getByRole('button', { name: 'chat.send' })
       expect(button).toBeDisabled()
       expect(get).toHaveBeenCalledWith({ slotId: 'main' })
