@@ -3,12 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddSourceDialog } from './AddSourceDialog'
 import { getApiUrl } from '@/lib/config'
 import { toast } from 'sonner'
+import { sourcesApi } from '@/lib/api/sources'
 
 vi.mock('@/lib/config', () => ({ getApiUrl: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }))
 vi.mock('@/lib/hooks/use-notebooks', () => ({ useNotebooks: () => ({ data: [], isLoading: false }) }))
 vi.mock('@/lib/hooks/use-transformations', () => ({ useTransformations: () => ({ data: [], isLoading: false }) }))
 vi.mock('@/lib/hooks/use-settings', () => ({ useSettings: () => ({ data: {} }) }))
+vi.mock('@/lib/api/sources', () => ({ sourcesApi: { checkDuplicates: vi.fn() } }))
+const checkDuplicates = vi.mocked(sourcesApi.checkDuplicates)
 const mutateAsync = vi.fn()
 vi.mock('@/lib/hooks/use-sources', () => ({ useCreateSource: () => ({ mutateAsync, isPending: false }) }))
 
@@ -56,6 +59,7 @@ describe('AddSourceDialog upload size check (#1477)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    checkDuplicates.mockResolvedValue([])
     mutateAsync.mockResolvedValue({})
     probeAnswers(200)
   })
@@ -66,6 +70,7 @@ describe('AddSourceDialog upload size check (#1477)', () => {
 
     await waitFor(() => expect(mockToastError).toHaveBeenCalled())
     expect(mockToastError.mock.calls[0][0]).toBe('sources.fileTooLargeForProxy')
+    expect(checkDuplicates).not.toHaveBeenCalled()
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 
@@ -76,6 +81,7 @@ describe('AddSourceDialog upload size check (#1477)', () => {
 
     await waitFor(() => expect(mockToastError).toHaveBeenCalled())
     expect(mockToastError.mock.calls[0][0]).toBe('sources.fileTooLargeForProxy')
+    expect(checkDuplicates).not.toHaveBeenCalled()
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 
@@ -99,11 +105,27 @@ describe('AddSourceDialog upload size check (#1477)', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('small files: no probe, nothing blocked', async () => {
+  it('keeps a duplicate recording pending until the user chooses to import it', async () => {
+    mockGetApiUrl.mockResolvedValue(window.location.origin)
+    checkDuplicates.mockResolvedValueOnce([
+      { id: 'source:previous', filename: 'notes.mp3', match_reason: 'filename' },
+    ])
+    const recording = fileOfSize('notes.mp3', 1024)
+    await uploadAndSubmit(recording)
+    const proceed = await screen.findByRole('button', { name: 'sources.duplicateProceed' })
+    expect(checkDuplicates).toHaveBeenCalledWith(expect.objectContaining({ filename: 'notes.mp3', type: 'upload' }))
+    expect(mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(proceed)
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mutateAsync.mock.calls[0][0].file).toBe(recording)
+  })
+
+  it('small files skip the upload-size probe and still check for duplicates', async () => {
     mockGetApiUrl.mockResolvedValue(window.location.origin)
     await uploadAndSubmit(fileOfSize('notes.mp3', 2 * 1024 * 1024))
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(checkDuplicates).toHaveBeenCalledTimes(1)
     expect(mockFetch).not.toHaveBeenCalled()
   })
 })
