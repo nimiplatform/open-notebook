@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Select,
   SelectContent,
@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Settings2, Sparkles } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
@@ -41,10 +41,6 @@ export function ModelSelector({
   const { data: models, isLoading } = useModels()
   const { data: defaults } = useModelDefaults()
 
-  useEffect(() => {
-    setSelectedModel(currentModel || 'default')
-  }, [currentModel])
-
   // Filter for language models only and sort by name
   const languageModels = useMemo(() => {
     if (!models) {
@@ -55,20 +51,10 @@ export function ModelSelector({
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [models])
 
-  const defaultModel = useMemo(() => {
-    if (!defaults?.default_chat_model) return undefined
-    return languageModels.find(model => model.id === defaults.default_chat_model)
-  }, [defaults?.default_chat_model, languageModels])
-
-  const currentModelName = useMemo(() => {
-    if (currentModel) {
-      return languageModels.find(model => model.id === currentModel)?.name || currentModel
-    }
-    if (defaultModel) {
-      return defaultModel.name
-    }
-    return t('common.default')
-  }, [currentModel, languageModels, defaultModel, t('common.default')])
+  const defaultModel = languageModels.find(model => model.id === defaults?.default_chat_model)
+  const currentModelName = currentModel
+    ? languageModels.find(model => model.id === currentModel)?.name || currentModel
+    : defaultModel?.name || t('common.default')
 
   const handleSave = () => {
     onModelChange(selectedModel === 'default' ? undefined : selectedModel)
@@ -81,8 +67,13 @@ export function ModelSelector({
     setOpen(false)
   }
 
+  if (!currentModel && languageModels.length <= 1 && defaultModel) return null
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => {
+      if (next) setSelectedModel(currentModel || 'default')
+      setOpen(next)
+    }}>
       <DialogTrigger asChild>
         <Button 
           variant="outline" 
@@ -91,6 +82,7 @@ export function ModelSelector({
           className="gap-2"
         >
           <Settings2 className="h-4 w-4" />
+          <span className="sr-only">{t('chat.model')}</span>
           <span className="text-xs">
             {currentModelName}
           </span>
@@ -99,7 +91,6 @@ export function ModelSelector({
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5" />
             {t('common.modelConfiguration')}
           </DialogTitle>
           <DialogDescription>

@@ -117,7 +117,7 @@ class ModelManager:
 
             return NotebookEmbeddings()
         raise ConfigurationError(
-            "Select the Nimi capability in Models. Provider credentials are managed by Nimi."
+            "Choose a model with the Nimi button on the side."
         )
 
     async def get_embedding_model(self, **kwargs):

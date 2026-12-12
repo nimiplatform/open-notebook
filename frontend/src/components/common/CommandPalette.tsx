@@ -17,7 +17,6 @@ import {
   Book,
   Search,
   Mic,
-  Bot,
   Shuffle,
   Settings,
   FileText,
@@ -37,7 +36,6 @@ const getNavigationItems = (t: TFunction) => [
   { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, keywords: ['notes', 'research', 'projects'] },
   { name: t('navigation.askAndSearch'), href: '/search', icon: Search, keywords: ['find', 'query'] },
   { name: t('navigation.podcasts'), href: '/podcasts', icon: Mic, keywords: ['audio', 'episodes', 'generate'] },
-  { name: t('navigation.models'), href: '/settings/models', icon: Bot, keywords: ['ai', 'llm', 'providers', 'openai', 'anthropic'] },
   { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, keywords: ['prompts', 'templates', 'actions'] },
   { name: t('navigation.settings'), href: '/settings', icon: Settings, keywords: ['preferences', 'config', 'options'] },
   { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, keywords: ['debug', 'system', 'tools'] },
@@ -85,6 +83,7 @@ export function CommandPalette() {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         e.stopPropagation()
+        setQuery('')
         setOpen((open) => !open)
       }
     }
@@ -93,13 +92,6 @@ export function CommandPalette() {
     document.addEventListener('keydown', down, true)
     return () => document.removeEventListener('keydown', down, true)
   }, [])
-
-  // Reset query when dialog closes
-  useEffect(() => {
-    if (!open) {
-      setQuery('')
-    }
-  }, [open])
 
   const handleSelect = useCallback((callback: () => void) => {
     setOpen(false)
@@ -163,7 +155,10 @@ export function CommandPalette() {
   return (
     <CommandDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={next => {
+        if (!next) setQuery('')
+        setOpen(next)
+      }}
       title={t('common.quickActions')}
       description={t('common.quickActionsDesc')}
       className="sm:max-w-lg"

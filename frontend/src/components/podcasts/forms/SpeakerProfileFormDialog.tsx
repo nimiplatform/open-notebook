@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { isNotebookWeb, notebookWebVoices } from '@/lib/nimi/web-transport'
-import { getNimiClient } from '@/lib/nimi/client'
+import { useCallback, useEffect } from 'react'
+import { useNotebookVoices } from '@/lib/hooks/use-notebook-slot'
+import { useModels } from '@/lib/hooks/use-models'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import type { FieldErrorsImpl } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -73,16 +73,10 @@ export function SpeakerProfileFormDialog({
   initialData,
 }: SpeakerProfileFormDialogProps) {
   const { t } = useTranslation()
-  const [voices, setVoices] = useState<readonly { voiceId: string; name: string }[]>([])
-  const [voiceError, setVoiceError] = useState('')
-  useEffect(() => {
-    if (!open) return
-    let live = true
-    void (isNotebookWeb ? notebookWebVoices().then(options => ({ kind: 'preset-voices' as const, options })) : getNimiClient().aiConfig.listOptions({ kind: 'preset-voices', slotId: 'speech' })).then(result => {
-      if (live && result.kind === 'preset-voices') { setVoices(result.options); setVoiceError('') }
-    }, error => { if (live) setVoiceError(error instanceof Error ? error.message : String(error)) })
-    return () => { live = false }
-  }, [open])
+  const { data: models = [] } = useModels()
+  const choices = models.filter(model => model.type === 'text_to_speech')
+  const onlyVoiceModel = choices.length === 1 ? choices[0].id : undefined
+  const { data: voices = [], isError, isPending, refetch } = useNotebookVoices(open)
   const createProfile = useCreateSpeakerProfile()
   const updateProfile = useUpdateSpeakerProfile()
 
@@ -91,7 +85,7 @@ export function SpeakerProfileFormDialog({
       return {
         name: initialData.name,
         description: initialData.description ?? '',
-        voice_model: initialData.voice_model ?? 'model:nimi_text_to_speech',
+        voice_model: initialData.voice_model ?? '',
         speakers: initialData.speakers?.map((speaker) => ({
           ...speaker,
           voice_model: speaker.voice_model ?? null,
@@ -102,7 +96,7 @@ export function SpeakerProfileFormDialog({
     return {
       name: '',
       description: '',
-      voice_model: 'model:nimi_text_to_speech',
+      voice_model: '',
       speakers: [{ ...EMPTY_SPEAKER }],
     }
   }, [initialData])
@@ -111,6 +105,8 @@ export function SpeakerProfileFormDialog({
     control,
     register,
     handleSubmit,
+    getValues,
+    setValue,
     reset,
     formState: { errors },
   } = useForm<SpeakerProfileFormValues>({
@@ -137,6 +133,10 @@ export function SpeakerProfileFormDialog({
     }
     reset(getDefaults())
   }, [open, reset, getDefaults])
+
+  useEffect(() => {
+    if (open && onlyVoiceModel && !getValues('voice_model')) setValue('voice_model', onlyVoiceModel)
+  }, [open, onlyVoiceModel, getDefaults, getValues, setValue])
 
   const onSubmit = async (values: SpeakerProfileFormValues) => {
     const payload = {
@@ -197,13 +197,7 @@ export function SpeakerProfileFormDialog({
             </div>
           </div>
 
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.voiceModel')}
-              </h3>
-              <Separator className="mt-2" />
-            </div>
+          {(!onlyVoiceModel || (initialData?.voice_model && initialData.voice_model !== onlyVoiceModel)) && (
             <Controller
               control={control}
               name="voice_model"
@@ -216,15 +210,21 @@ export function SpeakerProfileFormDialog({
                     onChange={field.onChange}
                     placeholder={t('podcasts.selectVoiceModel')}
                   />
-                  {errors.voice_model ? (
-                    <p className="text-xs text-destructive mt-1">
-                      {errors.voice_model.message}
-                    </p>
-                  ) : null}
+                  {errors.voice_model && (
+                    <p className="text-xs text-destructive mt-1">{errors.voice_model.message}</p>
+                  )}
                 </div>
               )}
             />
-          </div>
+          )}
+          {isError && (
+            <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+              {t('nimi.voiceLoadError')}
+              <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+                {t('common.retry')}
+              </Button>
+            </p>
+          )}
 
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -281,12 +281,25 @@ export function SpeakerProfileFormDialog({
                     ) : null}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor={`speaker-voice-${index}`}>{t('podcasts.voiceId')} *</Label>
-                    <select className="w-full rounded border bg-background p-2" id={`speaker-voice-${index}`} {...register(`speakers.${index}.voice_id` as const)}>
-                      <option value="">{t('common.default')}</option>
-                      {voices.map(voice => <option key={voice.voiceId} value={voice.voiceId}>{voice.name}</option>)}
-                    </select>
-                    {voiceError && <p role="alert" className="text-xs text-destructive">{voiceError}</p>}
+                    <Label htmlFor={`speaker-voice-${index}`}>{t('podcasts.voiceId')}</Label>
+                    <Controller
+                      control={control}
+                      name={`speakers.${index}.voice_id` as const}
+                      render={({ field: voice }) => (
+                        <select
+                          className="w-full rounded border bg-background p-2"
+                          id={`speaker-voice-${index}`}
+                          disabled={isPending || isError}
+                          {...voice}
+                        >
+                          <option value="">{t('common.default')}</option>
+                          {voice.value && !voices.some(option => option.voiceId === voice.value) && (
+                            <option value={voice.value} disabled>{voice.value}</option>
+                          )}
+                          {voices.map(option => <option key={option.voiceId} value={option.voiceId}>{option.name}</option>)}
+                        </select>
+                      )}
+                    />
                     {errors.speakers?.[index]?.voice_id ? (
                       <p className="text-xs text-destructive">
                         {errors.speakers[index]?.voice_id?.message}
@@ -324,7 +337,7 @@ export function SpeakerProfileFormDialog({
                     </p>
                   ) : null}
                 </div>
-                <Controller
+                {choices.length > 1 && <Controller
                   control={control}
                   name={`speakers.${index}.voice_model` as const}
                   render={({ field: vmField }) => (
@@ -338,7 +351,7 @@ export function SpeakerProfileFormDialog({
                       />
                     </div>
                   )}
-                />
+                />}
               </div>
             ))}
 

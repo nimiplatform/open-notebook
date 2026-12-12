@@ -56,9 +56,9 @@ describe('Notebook Web DC2 tunnel transport', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('lists podcast preset voices using the Wave D1 speech slot', async () => {
+  it('lists podcast preset voices from the current speech selection', async () => {
     const { transport, scope } = await setup()
-    const voices = await transport.notebookWebVoices()
+    const voices = await transport.notebookVoices(scope)
     expect(voices).toEqual([{ voiceId: 'voice-1', name: 'Studio Voice' }])
     expect(scope.client.aiConfig.listOptions).toHaveBeenCalledWith({ kind: 'preset-voices', slotId: 'speech' })
   })

@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
+import { useModels } from '@/lib/hooks/use-models'
 import { ModelSelector } from '@/components/common/ModelSelector'
 import type { TFunction } from 'i18next'
 
@@ -97,6 +98,11 @@ export function EpisodeProfileFormDialog({
   const createProfile = useCreateEpisodeProfile()
   const updateProfile = useUpdateEpisodeProfile()
   const { data: fetchedLanguages } = useLanguages()
+  const { data: models = [] } = useModels()
+  const choices = models.filter(model => model.type === 'language')
+  const onlyTextModel = choices.length === 1 ? choices[0].id : undefined
+  const showTextModels = !onlyTextModel || [initialData?.outline_llm, initialData?.transcript_llm]
+    .some(id => id && id !== onlyTextModel)
   const languages = fetchedLanguages && fetchedLanguages.length > 0 ? fetchedLanguages : FALLBACK_LANGUAGES
 
   const getDefaults = useCallback((): EpisodeProfileFormValues => {
@@ -135,6 +141,8 @@ export function EpisodeProfileFormDialog({
     control,
     register,
     handleSubmit,
+    getValues,
+    setValue,
     reset,
     formState: { errors },
   } = useForm<EpisodeProfileFormValues>({
@@ -148,6 +156,12 @@ export function EpisodeProfileFormDialog({
     }
     reset(getDefaults())
   }, [open, reset, getDefaults])
+
+  useEffect(() => {
+    if (!open || !onlyTextModel) return
+    if (!getValues('outline_llm')) setValue('outline_llm', onlyTextModel)
+    if (!getValues('transcript_llm')) setValue('transcript_llm', onlyTextModel)
+  }, [open, onlyTextModel, getDefaults, getValues, setValue])
 
   const onSubmit = async (values: EpisodeProfileFormValues) => {
     const payload = {
@@ -298,63 +312,50 @@ export function EpisodeProfileFormDialog({
             />
           </div>
 
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.outlineGeneration')}
-              </h3>
-              <Separator className="mt-2" />
+          {showTextModels && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <Controller
+                control={control}
+                name="outline_llm"
+                render={({ field }) => (
+                  <div>
+                    <ModelSelector
+                      label={`${t('podcasts.outlineModel')} *`}
+                      modelType="language"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder={t('podcasts.selectOutlineModel')}
+                    />
+                    {errors.outline_llm ? (
+                      <p className="text-xs text-destructive mt-1">
+                        {errors.outline_llm.message}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+              />
+              <Controller
+                control={control}
+                name="transcript_llm"
+                render={({ field }) => (
+                  <div>
+                    <ModelSelector
+                      label={`${t('podcasts.transcriptModel')} *`}
+                      modelType="language"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder={t('podcasts.selectTranscriptModel')}
+                    />
+                    {errors.transcript_llm ? (
+                      <p className="text-xs text-destructive mt-1">
+                        {errors.transcript_llm.message}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+              />
             </div>
-            <Controller
-              control={control}
-              name="outline_llm"
-              render={({ field }) => (
-                <div>
-                  <ModelSelector
-                    label={`${t('podcasts.outlineModel')} *`}
-                    modelType="language"
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('podcasts.selectOutlineModel')}
-                  />
-                  {errors.outline_llm ? (
-                    <p className="text-xs text-destructive mt-1">
-                      {errors.outline_llm.message}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            />
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.transcriptGeneration')}
-              </h3>
-              <Separator className="mt-2" />
-            </div>
-            <Controller
-              control={control}
-              name="transcript_llm"
-              render={({ field }) => (
-                <div>
-                  <ModelSelector
-                    label={`${t('podcasts.transcriptModel')} *`}
-                    modelType="language"
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('podcasts.selectTranscriptModel')}
-                  />
-                  {errors.transcript_llm ? (
-                    <p className="text-xs text-destructive mt-1">
-                      {errors.transcript_llm.message}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            />
-          </div>
+          )}
 
           <div className="space-y-4">
             <div>

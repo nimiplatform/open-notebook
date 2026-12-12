@@ -1,5 +1,5 @@
 'use client'
-import { getNimiShell, type NimiAppScope } from '@nimiplatform/app-shell'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
 
 export const isNotebookWeb = process.env.NEXT_PUBLIC_NIMI_WEB === '1'
 
@@ -10,31 +10,20 @@ export function bindNotebookWebScope(value: NimiAppScope | null) {
 }
 
 function capturedScope(): NimiAppScope {
-  const active = scope ?? getNimiShell()?.scope ?? null
+  const active = scope
   if (!active || active.signal.aborted) {
     throw new Error('NOTEBOOK_SESSION_ENDED')
   }
   return active
 }
 
-export async function connectNotebookWorkspace(): Promise<string> {
-  const active = capturedScope()
-  return active.viewKey
-}
-
-export async function notebookWebVoices(): Promise<readonly { voiceId: string; name: string }[]> {
-  const active = capturedScope()
+export async function notebookVoices(active: NimiAppScope) {
   const result = await active.client.aiConfig.listOptions({
     kind: 'preset-voices',
     slotId: 'speech',
   })
-  if (result.kind !== 'preset-voices' || !Array.isArray(result.options)) {
-    throw new Error('NOTEBOOK_INVALID_VOICES')
-  }
-  return result.options.map((voice) => ({
-    voiceId: voice.voiceId,
-    name: voice.name,
-  }))
+  if (result.kind !== 'preset-voices') throw new Error('NOTEBOOK_INVALID_VOICES')
+  return result.options
 }
 
 /**

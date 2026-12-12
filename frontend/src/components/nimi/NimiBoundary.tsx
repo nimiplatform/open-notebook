@@ -1,8 +1,9 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
-import { createNimiClient } from '@nimiplatform/sdk'
-import { getNimiClient, registerNativeNimiClient, setNotebookBackend } from '@/lib/nimi/client'
+import { waitForNimiShell, type NimiAppScope } from '@nimiplatform/app-shell'
+import { queryClient } from '@/lib/api/query-client'
+import { setNotebookBackend } from '@/lib/nimi/client'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { Button } from '@/components/ui/button'
 import { DesktopShellMount } from './DesktopShellMount'
@@ -16,117 +17,106 @@ export function NimiBoundary({ children }: { children: React.ReactNode }) {
 
 function NativeBoundary({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
-  const [mounted, setMounted] = useState(false)
+  const [scope, setScope] = useState<NimiAppScope | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const lifetime = new AbortController()
+    const { signal } = lifetime
+    void waitForNimiShell({ signal }).then(shell => {
+      if (signal.aborted) return
+      const sync = () => setScope(shell.scope)
+      shell.addEventListener('nimi:scope-change', sync, { signal })
+      shell.addEventListener('nimi:revoked', () => setScope(null), { signal })
+      sync()
+    }).catch(cause => {
+      if (!signal.aborted) setError(errorMessage(cause))
+    })
+    return () => lifetime.abort()
+  }, [attempt])
+
+  return (
+    <>
+      <DesktopShellMount />
+      {scope ? (
+        <DesktopWorkspace scope={scope} key={scope.viewKey}>{children}</DesktopWorkspace>
+      ) : (
+        <main className="grid min-h-screen place-items-center p-8">
+          {error ? (
+            <section className="max-w-lg space-y-4">
+              <p role="alert">{error}</p>
+              <Button onClick={() => { setError(''); setAttempt(value => value + 1) }}>{t('common.retry')}</Button>
+            </section>
+          ) : <p role="status">{t('nimi.connect')}</p>}
+        </main>
+      )}
+    </>
+  )
+}
+
+function errorMessage(error: unknown) {
+  return error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error)
+}
+
+function DesktopWorkspace({ scope, children }: { scope: NimiAppScope; children: React.ReactNode }) {
+  const { t } = useTranslation()
   const [ready, setReady] = useState(false)
-  const [sessionBound, setSessionBound] = useState(false)
   const [error, setError] = useState('')
   const [remoteError, setRemoteError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    setMounted(true)
-    let live = true
-    let checking = false
-    let workspaceError = ''
-    let timer: ReturnType<typeof setInterval> | null = null
-
-    const init = async () => {
-      const runtime = await import('@nimiplatform/app-shell/runtime')
-      if (!live) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout>
+    // Only the Host sees a worker exit or a closed PC tunnel. Authorization is
+    // already owned by the shell. A failed launch waits for explicit retry.
+    async function checkWorkspace() {
       try {
-        getNimiClient()
-      } catch {
-        registerNativeNimiClient(
-          createNimiClient({
-            localApp: { standardShell: runtime.createNimiLocalAppStandardShellSurface() },
-          }),
-        )
-      }
-
-      const check = async () => {
-        if (checking || !live) return
-        checking = true
-        let authorized = false
-        try {
-          const client = getNimiClient()
-          if (!('auth' in client)) {
-            throw new Error('Desktop authorization bridge is unavailable')
-          }
-          const status = await client.auth.status()
-          if (!live) return
-          authorized = status.sessionBound
-          setSessionBound(authorized)
-          if (!status.sessionBound) throw new Error(`${status.reasonCode} · ${status.actionHint}`)
-          if (workspaceError) { setError(workspaceError); return }
-          let workspace: { apiUrl: string; remoteAccessError?: string }
-          try {
-            workspace = await runtime.invokeShell<{ apiUrl: string; remoteAccessError?: string }>('notebook.workspace', {})
-          } catch (e) {
-            // Continue observing Nimi authorization, but a failed App backend
-            // needs the user's explicit retry instead of another process every 5s.
-            workspaceError = e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e)
-            throw e
-          }
-          if (live) {
-            setRemoteError(workspace.remoteAccessError || '')
-            setNotebookBackend(workspace.apiUrl)
-            setReady(true)
-            setError('')
-          }
-        } catch (e) {
-          if (live) {
-            setSessionBound(authorized)
-            setReady(false)
-            setError(e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e))
-          }
-        } finally {
-          checking = false
-        }
-      }
-
-      await check()
-      if (live) {
-        timer = setInterval(() => { void check() }, 5000)
+        const { invokeShell } = await import('@nimiplatform/app-shell/runtime')
+        if (!active || scope.signal.aborted) return
+        const workspace = await invokeShell<{ apiUrl: string; remoteAccessError?: string }>('notebook.workspace', {})
+        if (!active || scope.signal.aborted) return
+        setNotebookBackend(workspace.apiUrl)
+        setRemoteError(workspace.remoteAccessError || '')
+        setReady(true)
+        timer = setTimeout(checkWorkspace, 5000)
+      } catch (cause) {
+        if (active && !scope.signal.aborted) setError(errorMessage(cause))
       }
     }
-
-    void init()
+    void checkWorkspace()
     return () => {
-      live = false
-      if (timer) clearInterval(timer)
+      active = false
+      clearTimeout(timer)
+      setNotebookBackend('')
+      queryClient.clear()
     }
-  }, [attempt])
+  }, [scope, attempt])
 
-  if (!mounted) return <DesktopShellMount />
-  if (ready) {
-    return (
-      <div className="flex h-dvh flex-col overflow-hidden">
-        <DesktopShellMount />
-        {remoteError && (
-          <aside role="status" className="shrink-0 border-b bg-muted p-3 text-sm">
-            <strong>{t('nimi.webProviderFailed')}</strong>
-            <details>
-              <summary>{t('nimi.webDetails')}</summary>
-              <p className="break-words">{remoteError}</p>
-            </details>
-          </aside>
-        )}
-        <div className="min-h-0 flex-1">{children}</div>
-      </div>
-    )
-  }
+  if (error) return (
+    <main className="grid min-h-screen place-items-center p-8">
+      <section className="max-w-lg space-y-4">
+        <p role="alert" className="break-words">{error}</p>
+        <Button onClick={() => { setError(''); setReady(false); setAttempt(value => value + 1) }}>
+          {t('common.retry')}
+        </Button>
+      </section>
+    </main>
+  )
+  if (!ready) return <p role="status" className="p-6">{t('common.loading')}</p>
   return (
-    <>
-      <DesktopShellMount />
-      <main className="min-h-screen grid place-items-center p-8">
-        <section className="max-w-lg space-y-4">
-          <h1 className="text-2xl font-semibold">{t('nimi.title')}</h1>
-          {!sessionBound && <p>{t('nimi.connect')}</p>}
-          <p className="text-sm text-muted-foreground">{t('nimi.storage')}</p>
-          {error && <p role="alert" className="text-sm break-words">{error}</p>}
-          <Button onClick={() => setAttempt(value => value + 1)}>{t('common.retry')}</Button>
-        </section>
-      </main>
-    </>
+    <div className="flex h-dvh flex-col overflow-hidden">
+      {remoteError && (
+        <aside role="status" className="shrink-0 border-b bg-muted p-3 text-sm">
+          <strong>{t('nimi.webProviderFailed')}</strong>
+          <details>
+            <summary>{t('nimi.webDetails')}</summary>
+            <p className="break-words">{remoteError}</p>
+          </details>
+        </aside>
+      )}
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
   )
 }

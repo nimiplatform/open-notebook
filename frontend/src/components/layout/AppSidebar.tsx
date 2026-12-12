@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link } from '@/lib/navigation'
 import { usePathname } from '@/lib/navigation'
 
@@ -29,7 +29,6 @@ import {
   Book,
   Search,
   Mic,
-  Bot,
   Shuffle,
   Settings,
   ChevronLeft,
@@ -63,7 +62,6 @@ const getNavigation = (t: TFunction) => [
   {
     title: t('navigation.manage'),
     items: [
-      { name: t('navigation.models'), href: '/settings/models', icon: Bot, iconClass: undefined },
       { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
       { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
       { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
@@ -92,22 +90,11 @@ export function AppSidebar({ mobile = false, onNavigate }: { mobile?: boolean; o
   const isCollapsed = !mobile && desktopCollapsed
   const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
 
-  // The active item is the longest href that prefixes the current path.
-  // Longest-wins keeps `/settings` from also highlighting on `/settings/models`
-  // (the Models page is a URL child of the Settings page but a distinct item).
-  const activeHref = navigation
-    .map((section) => section.items)
-    .flat()
-    .filter((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href
+  const activeHref = navigation.flatMap(({ items }) => [...items])
+    .find(item => pathname === item.href || pathname?.startsWith(item.href + '/'))?.href
 
   const [createMenuOpen, setCreateMenuOpen] = useState(false)
-  const [isMac, setIsMac] = useState(true) // Default to Mac for SSR
-
-  // Detect platform for keyboard shortcut display
-  useEffect(() => {
-    setIsMac(navigator.platform.toLowerCase().includes('mac'))
-  }, [])
+  const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform)
 
   const handleCreateSelection = (target: CreateTarget) => {
     setCreateMenuOpen(false)

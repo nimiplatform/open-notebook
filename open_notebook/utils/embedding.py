@@ -158,7 +158,7 @@ async def generate_embeddings(
     embedding_model = await model_manager.get_embedding_model()
     if not embedding_model:
         raise ValueError(
-            "No embedding model configured. Please configure one in the Models section."
+            "No embedding model configured. Choose one with the Nimi button on the side."
         )
 
     model_name = getattr(embedding_model, "model_name", "unknown")

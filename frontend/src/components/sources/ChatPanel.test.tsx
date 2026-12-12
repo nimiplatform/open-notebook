@@ -1,6 +1,8 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChatPanel } from './ChatPanel'
+import type { NimiAppScope } from '@nimiplatform/app-shell'
+import { WebWorkspaceScope } from '@/components/nimi/WebWorkspaceScope'
 
 // useTranslation is mocked globally in setup.ts (t returns the key string)
 
@@ -29,6 +31,45 @@ describe('ChatPanel composer', () => {
   })
 
   const getTextarea = () => screen.getByRole('textbox') as HTMLTextAreaElement
+
+  it('preserves a draft and enables send after the shell acquires a writing model', async () => {
+    const shell = document.body.appendChild(document.createElement('nimi-shell'))
+    const controller = new AbortController()
+    const get = vi.fn()
+      .mockRejectedValueOnce(new Error('session-invalid'))
+      .mockResolvedValue({ effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready' }] })
+    const scope = {
+      client: { aiConfig: { get } },
+      viewKey: 'source-chat',
+      signal: controller.signal,
+    } as unknown as NimiAppScope
+    const send = vi.fn().mockResolvedValue(true)
+    const { unmount } = render(
+      <WebWorkspaceScope.Provider value={scope}>
+        <ChatPanel messages={[]} isStreaming={false} contextIndicators={null} onSendMessage={send} />
+      </WebWorkspaceScope.Provider>
+    )
+    try {
+      fireEvent.change(getTextarea(), { target: { value: 'What is the source?' } })
+      expect(await screen.findByText('chat.noChatModel')).toBeInTheDocument()
+      const button = screen.getByRole('button', { name: 'chat.send' })
+      expect(button).toBeDisabled()
+      expect(get).toHaveBeenCalledWith({ slotId: 'main' })
+      fireEvent(shell, new CustomEvent('nimi:slot-change', { detail: { slotId: 'speech' } }))
+      expect(get).toHaveBeenCalledTimes(1)
+      fireEvent(shell, new CustomEvent('nimi:slot-change', { detail: { slotId: 'main' } }))
+      await waitFor(() => expect(button).toBeEnabled())
+      expect(getTextarea()).toHaveValue('What is the source?')
+      expect(send).not.toHaveBeenCalled()
+      fireEvent.click(button)
+      await waitFor(() => expect(send).toHaveBeenCalledWith('What is the source?', undefined))
+      expect(getTextarea()).toHaveValue('')
+    } finally {
+      unmount()
+      controller.abort()
+      shell.remove()
+    }
+  })
 
   // Sending without any chat model can only fail (#1403).
   it('does not send when no chat model is configured', () => {

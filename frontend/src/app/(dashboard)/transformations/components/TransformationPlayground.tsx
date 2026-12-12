@@ -11,6 +11,7 @@ import { Play, Loader2 } from 'lucide-react'
 import { Transformation } from '@/lib/types/transformations'
 import { useExecuteTransformation } from '@/lib/hooks/use-transformations'
 import { ModelSelector } from '@/components/common/ModelSelector'
+import { useModels } from '@/lib/hooks/use-models'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import ReactMarkdown from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
@@ -28,7 +29,10 @@ export function TransformationPlayground({ transformations, selectedTransformati
   const { t } = useTranslation()
   const [selectedId, setSelectedId] = useState(selectedTransformation?.id || '')
   const [inputText, setInputText] = useState('')
-  const [modelId, setModelId] = useState('')
+  const [selectedModel, setModelId] = useState('')
+  const { data: models = [] } = useModels()
+  const choices = models.filter(model => model.type === 'language')
+  const modelId = choices.length === 1 ? choices[0].id : selectedModel
   const [output, setOutput] = useState('')
   
   const executeTransformation = useExecuteTransformation()
@@ -76,7 +80,7 @@ export function TransformationPlayground({ transformations, selectedTransformati
               </Select>
             </div>
 
-            <div>
+            {choices.length !== 1 && <div>
               <ModelSelector
                 label={t('transformations.model')}
                 name="model"
@@ -85,7 +89,7 @@ export function TransformationPlayground({ transformations, selectedTransformati
                 onChange={setModelId}
                 placeholder={t('transformations.selectModel')}
               />
-            </div>
+            </div>}
           </div>
 
           <div>

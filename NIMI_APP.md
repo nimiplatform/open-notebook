@@ -1,56 +1,27 @@
 # Open Notebook
 
-Conduct private, source-grounded research on your own materials: collect documents, web pages, notes, and audio transcripts into notebooks, run semantic and full-text search, ask questions with clickable citations, and turn selected sources into multi-speaker podcasts.
+Keep your sources, questions and notes together. Turn a collection of articles, documents or interviews into a research notebook, then follow citations from each answer back to the original passage.
 
-Open Notebook on Nimi is adapted from the open-source MIT-licensed [Open Notebook](https://github.com/lfnovo/open-notebook) project by Luis Novo and contributors.
+## Start with a source
 
----
+1. Open **Open Notebook** in Nimi Home and grant access. In **Notebooks**, create a notebook and add a document, a link or pasted text.
+2. Use the **Nimi button on the side** to choose a writing model. For each source, choose whether to include the full text, only its insights or nothing in the conversation.
+3. Ask a question, open a citation to check the answer and save the parts you need as a note. Use **Transformations** to apply the same summary or analysis instructions to several sources.
 
-## What You Can Do
+## Search, transcribe and make a podcast
 
-- **Collect & organize sources**: Import PDFs, documents, pasted text, web links, and audio/video files (transcribed through Nimi speech recognition) into dedicated notebooks, with duplicate detection and reusable **Transformations** that save structured insights.
-- **Ask with clickable citations**: Control which sources and notes enter context (**Off**, **Insights only**, or **Full content**), ask grounded questions in notebook chat, click inline citations to inspect the exact source passage or insight, and save useful answers as notes.
-- **Search & synthesize across notebooks**: Use **Ask and Search** to run grouped semantic vector search or keyword search across your workspace, or launch multi-stage knowledge-base synthesis.
-- **Create multi-speaker podcasts**: Configure speaker profiles and episode templates, select source materials, and synthesize playable and downloadable MP3 episodes using voices from your configured Nimi speech model.
+- **Search** by keyword without building an index. For semantic search and **Ask**, select an embedding model and index your sources. After changing embedding models, open **Advanced** and rebuild the index so the new model can search older material.
+- **Import recordings** with a transcription model selected. To read figures or illustrated PDF pages, choose a writing model that accepts images and enable **Describe images and charts** in Settings.
+- **Podcasts** lets you choose speakers and voices, set the episode language and briefing, then generate, play or download an MP3. Select a narration model with the side button. Voice choices depend on that model.
 
----
+## On another device
 
-## Getting Started
+Leave Nimi Home and Open Notebook running on the PC that stores the notebook. Open the [web companion](https://open-notebook.nimi.xyz/), sign in with the same account and approve the connection on that PC. You can keep editing an open chat draft during a temporary disconnection. Reconnect to send it. Signing out closes the workspace on that device.
 
-1. Open **Open Notebook** from **Nimi Desktop** and grant the requested App Access permissions.
-2. Open **Models** and select your Nimi models for each capability:
-   - **Research and writing** (`text.generate`) — notebook chat, insights, transformations, Ask synthesis, and podcast outlines/scripts.
-   - **Semantic search** (`text.embed`) — vector indexing and semantic search across sources and notes.
-   - **Audio transcription** (`audio.transcribe`) — transcribing uploaded audio or media files into searchable source text.
-   - **Podcast narration** (`audio.synthesize`) — synthesizing multi-speaker podcast audio clips.
-3. Create a notebook on **Notebooks**, then add web links, uploaded files, or text sources. Enable embedding when importing if you want semantic search.
-   To describe figures, turn on **Describe images and charts** in Settings. Imported images and illustrated PDF pages are sent to the research model you select in Nimi. Choose one that supports image input.
-4. Open the notebook to manage source context, ask questions, click citations to verify original text, and save answers to **Notes**.
-5. To produce a podcast, open **Podcasts**, set up at least one speaker profile (voices come from your active Nimi speech model) and episode profile, then generate an episode from your chosen sources.
+The desktop app targets Windows x64 and Apple Silicon Macs. Android is a development build.
 
-If you switch to a different embedding model later, open **Advanced** and rebuild embeddings so existing sources are indexed in the new Runtime vector space.
+## Your data and costs
 
----
+Your notebooks, original files, chat history and recordings stay in your workspace on the PC. Opening a web link fetches that page. Downloads are saved on the device you use. Cloud models may receive the selected text, audio or images and incur charges. Check the source before relying on an answer. If a background task stops, review its status before starting another.
 
-## Using the Web Companion
-
-The hosted Web edition at [open-notebook.nimi.xyz](https://open-notebook.nimi.xyz/) (also linked from the [Nimi App Storefront](https://nimi.ai/apps/open-notebook)) connects remotely to the Open Notebook workspace running on your primary PC under the same Nimi account.
-
-- **PC requirement**: Keep **Nimi Desktop** and **Open Notebook `1.15.1` or newer** running on your host PC (`1.14.7` and earlier do not expose the workspace Integration surface required by the Web companion).
-- **First-time setup**: Sign in on the Web app with your Nimi account, confirm the Web source once in **Nimi Home** on your PC, and approve the **Open Notebook on this PC** workspace Integration permission.
-- **Models and sign-in**. The Models page selects the same account-scoped configuration used by the notebook on your PC. Refresh restores your signed-in session. During a temporary disconnect you can keep writing a chat draft and send it after reconnecting. Sign out to close the workspace on this browser.
-
----
-
-## Data Handling & Limitations
-
-- **Local PC storage**: Notebooks, SurrealDB databases, uploaded files, notes, chat checkpoints, and generated podcast MP3s are stored on the host PC under your account-scoped Nimi workspace directory (`~/Library/Application Support/Open Notebook — Nimi/` on macOS; `%APPDATA%/Open Notebook — Nimi/` on Windows). Closing the window does not delete saved content.
-- **Nimi AI & network access**: Nimi manages your session, App Access, model routing (on-device or cloud), and AI usage. When you import URLs, Open Notebook fetches those web resources directly. Files downloaded in the Web app are saved to the browser's device.
-- **Accuracy & retries**: AI-generated answers, summaries, transcripts, and podcast scripts can contain inaccuracies—always verify important claims against the cited source text. Interrupted generations or background commands do not auto-replay after a disconnect or restart; inspect the reported error and retry explicitly.
-- **Platform availability**: Native desktop packages target macOS (`arm64`) and Windows (`x86_64`), paired with the hosted Web companion. Android remains a local development build and is not publicly distributed.
-
----
-
-## Help & Feedback
-
-Report issues or share reproduction steps at [github.com/nimiplatform/open-notebook/issues](https://github.com/nimiplatform/open-notebook/issues). Remove private documents or personal information before sharing logs or screenshots.
+Open Notebook is adapted from [Luis Novo and contributors’ MIT-licensed project](https://github.com/lfnovo/open-notebook). [Report a problem](https://github.com/nimiplatform/open-notebook/issues) with the app version and steps to reproduce it. Remove private material from screenshots and logs.

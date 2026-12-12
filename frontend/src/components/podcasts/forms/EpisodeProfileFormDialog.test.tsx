@@ -73,6 +73,21 @@ describe('EpisodeProfileFormDialog language menu & Escape behavior', () => {
     document.body.style.pointerEvents = ''
   })
 
+  it('uses the available writing model for both podcast steps without requiring duplicate selections', async () => {
+    render(<DialogHarness />)
+    fireEvent.change(screen.getByLabelText(/podcasts\.profileName/), { target: { value: 'Research weekly' } })
+    fireEvent.change(screen.getByLabelText(/podcasts\.defaultBriefingTitle/), { target: { value: 'Explain the results' } })
+    expect(screen.queryByText(/podcasts\.outlineModel/)).toBeNull()
+    expect(screen.queryByText(/podcasts\.transcriptModel/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'podcasts.createProfile' }))
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Research weekly',
+      outline_llm: 'model:nimi_language',
+      transcript_llm: 'model:nimi_language',
+      speaker_config: 'speaker_profile:solo',
+    })))
+  })
+
   it('provides fallback languages when /languages is unavailable and never leaves body pointer-events locked on Escape', async () => {
     render(<DialogHarness />)
 

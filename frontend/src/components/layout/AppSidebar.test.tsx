@@ -18,17 +18,12 @@ describe('AppSidebar', () => {
     vi.mocked(usePathname).mockReturnValue('')
   })
 
-  it('highlights only Models (not Settings) on the Models page', () => {
-    vi.mocked(usePathname).mockReturnValue('/settings/models')
-
+  it('keeps the notebook active on its detail page without a second model settings link', () => {
+    vi.mocked(usePathname).mockReturnValue('/notebooks/notes')
     const { container } = render(<AppSidebar />)
-
-    const modelsButton = container.querySelector('a[href="/settings/models"] button')
-    const settingsButton = container.querySelector('a[href="/settings"] button')
-
-    expect(modelsButton?.className).toContain('font-semibold')
-    expect(settingsButton?.className).toContain('font-medium')
-    expect(settingsButton?.className).not.toContain('font-semibold')
+    expect(container.querySelector('a[href="/notebooks"] button')).toHaveClass('font-semibold')
+    expect(container.querySelector('a[href="/settings"] button')).not.toHaveClass('font-semibold')
+    expect(screen.queryByText('navigation.models')).not.toBeInTheDocument()
   })
 
   it('renders correctly when expanded', () => {

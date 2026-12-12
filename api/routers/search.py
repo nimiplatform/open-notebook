@@ -33,7 +33,7 @@ async def search_knowledge_base(search_request: SearchRequest):
             if not await model_manager.get_embedding_model():
                 raise HTTPException(
                     status_code=400,
-                    detail="Vector search requires an embedding model. Please configure one in the Models section.",
+                    detail="Vector search requires an embedding model. Choose one with the Nimi button on the side.",
                 )
 
             results = await vector_search(
@@ -170,7 +170,7 @@ async def ask_knowledge_base(ask_request: AskRequest):
         if not await model_manager.get_embedding_model():
             raise HTTPException(
                 status_code=400,
-                detail="Ask feature requires an embedding model. Please configure one in the Models section.",
+                detail="Ask feature requires an embedding model. Choose one with the Nimi button on the side.",
             )
 
         # For streaming response
@@ -232,7 +232,7 @@ async def ask_knowledge_base_simple(ask_request: AskRequest):
         if not await model_manager.get_embedding_model():
             raise HTTPException(
                 status_code=400,
-                detail="Ask feature requires an embedding model. Please configure one in the Models section.",
+                detail="Ask feature requires an embedding model. Choose one with the Nimi button on the side.",
             )
 
         # Run the ask graph and get final result

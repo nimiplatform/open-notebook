@@ -1,9 +1,9 @@
 'use client'
 import { isNotebookMobile } from '@/mobile/bridge'
 
-import { memo, useCallback, useState, useRef, useEffect, useId, useContext } from 'react'
+import { memo, useCallback, useState, useRef, useEffect, useId } from 'react'
 import { Button } from '@/components/ui/button'
-import { WebWorkspaceScope } from '@/components/nimi/WebWorkspaceScope'
+import { useNotebookModel } from '@/lib/hooks/use-notebook-slot'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -256,19 +256,8 @@ function ChatComposer({
   // Without a default chat model or a per-session override the request can
   // only fail, so don't offer it (Ask does the same). Unknown while loading.
   const { data: modelDefaults } = useModelDefaults()
-  const webScope = useContext(WebWorkspaceScope)
-  const offline = webScope === null
-  const [researchState, setResearchState] = useState('checking')
-  useEffect(() => {
-    if (!webScope) return
-    let current = true
-    void webScope.client.aiConfig.get({ slotId: 'main' }).then(config => {
-      if (current) setResearchState(config.effectiveSelections.find(row => row.capabilityContract === 'text.generate')?.state ?? 'missing')
-    }, () => { if (current) setResearchState('unavailable') })
-    return () => { current = false }
-  }, [webScope])
-  const needsModel = !!webScope && researchState !== 'ready'
-
+  const { offline, unavailable, checking } = useNotebookModel('main')
+  const needsModel = checking || unavailable
   const noChatModel = !modelOverride && !!modelDefaults && !modelDefaults.default_chat_model
 
   const handleSend = async () => {
@@ -301,22 +290,11 @@ function ChatComposer({
 
   return (
     <div className="flex-shrink-0 p-4 space-y-3 border-t">
-      {/* Model selector */}
       {onModelChange && (
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{t('chat.model')}</span>
-          <ModelSelector
-            currentModel={modelOverride}
-            onModelChange={onModelChange}
-            disabled={isStreaming}
-          />
-        </div>
+        <ModelSelector currentModel={modelOverride} onModelChange={onModelChange} disabled={isStreaming} />
       )}
 
-      {needsModel && researchState !== 'checking' && (
-        <a className="text-sm text-primary underline" href="#/settings/models">{t('navigation.models')} · {t('nimi.research')}</a>
-      )}
-      {noChatModel && (
+      {(noChatModel || unavailable) && (
         <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
       )}
 

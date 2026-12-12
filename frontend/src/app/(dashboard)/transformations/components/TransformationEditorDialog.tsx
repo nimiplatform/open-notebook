@@ -203,7 +203,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
                       )}
                     />
                   </div>
-                  <div>
+                  {(languageModels.length > 1 || (fetchedTransformation ?? transformation)?.model_id) && <div>
                     <Label htmlFor={modelId} className="text-sm font-medium">
                       {t('transformations.model')}
                     </Label>
@@ -237,7 +237,7 @@ export function TransformationEditorDialog({ open, onOpenChange, transformation 
                         </Select>
                       )}
                     />
-                  </div>
+                  </div>}
                 </div>
 
                 <div className="flex items-center gap-2">

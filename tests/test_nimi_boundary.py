@@ -64,7 +64,7 @@ async def test_unsupervised_ai_fails_closed():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("model_id", ["model:openai", "model:nimi_embedding"])
 async def test_provider_model_override_cannot_escape_nimi(model_id):
-    with pytest.raises(ConfigurationError, match="Nimi text capability"):
+    with pytest.raises(ConfigurationError, match="Choose a writing model with the Nimi button"):
         await provision_langchain_model("hello", model_id, "chat")
 
 

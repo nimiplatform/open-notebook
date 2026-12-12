@@ -21,7 +21,7 @@ async def embed_content(embed_request: EmbedRequest):
         if not await model_manager.get_embedding_model():
             raise HTTPException(
                 status_code=400,
-                detail="No embedding model configured. Please configure one in the Models section.",
+                detail="No embedding model configured. Choose one with the Nimi button on the side.",
             )
 
         item_id = embed_request.item_id

@@ -2,32 +2,35 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NimiBoundary } from './NimiBoundary'
 
-const { status, invoke, mount } = vi.hoisted(() => ({
-  status: vi.fn(),
+const { waitForShell, invoke, mount } = vi.hoisted(() => ({
+  waitForShell: vi.fn(),
   invoke: vi.fn(),
   mount: vi.fn(),
 }))
 
+vi.mock('@nimiplatform/app-shell', () => ({ waitForNimiShell: waitForShell }))
 vi.mock('@nimiplatform/app-shell/runtime', () => ({
   invokeShell: invoke,
   ensureNimiShellMounted: mount,
-  createNimiLocalAppStandardShellSurface: vi.fn(),
 }))
 vi.mock('@/lib/nimi/client', () => ({
-  getNimiClient: () => ({ auth: { status } }),
-  registerNativeNimiClient: vi.fn(),
   setNotebookBackend: vi.fn(),
 }))
 
 describe('Nimi workspace startup', () => {
+  let shell: EventTarget & { scope: { viewKey: string; signal: AbortSignal } | null }
+
   beforeEach(() => {
     vi.useFakeTimers()
     vi.resetAllMocks()
-    status.mockResolvedValue({ sessionBound: true })
+    shell = Object.assign(new EventTarget(), {
+      scope: { viewKey: 'local', signal: new AbortController().signal },
+    })
+    waitForShell.mockResolvedValue(shell)
   })
   afterEach(() => { cleanup(); vi.useRealTimers() })
 
-  it('preserves the serialized Host failure while authorization polling continues', async () => {
+  it('preserves the serialized Host failure without launching a second worker', async () => {
     invoke.mockRejectedValue({ message: 'Notebook process exited: UTF-8 input required', reasonCode: 'host-internal-error' })
     render(<NimiBoundary><div>Notebook workspace</div></NimiBoundary>)
     await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
@@ -35,14 +38,13 @@ describe('Nimi workspace startup', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
-  it('does not restart a failed backend during authorization polling', async () => {
+  it('does not restart a failed backend until the user retries', async () => {
     invoke.mockRejectedValue(new Error('Notebook backend failed'))
     render(<NimiBoundary><div>Notebook workspace</div></NimiBoundary>)
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
     expect(screen.getByRole('alert')).toHaveTextContent('Notebook backend failed')
     expect(screen.queryByText('nimi.connect')).not.toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
-    expect(status).toHaveBeenCalledTimes(4)
     expect(invoke).toHaveBeenCalledTimes(1)
 
     invoke.mockResolvedValue({ apiUrl: 'http://127.0.0.1:12345' })
@@ -52,11 +54,24 @@ describe('Nimi workspace startup', () => {
   })
 
   it('does not start the workspace before Nimi authorization is bound', async () => {
-    status.mockResolvedValue({ sessionBound: false, reasonCode: 'session-unavailable', actionHint: 'open_desktop' })
+    const authorized = shell.scope
+    shell.scope = null
+    invoke.mockResolvedValue({ apiUrl: 'http://127.0.0.1:12345' })
     render(<NimiBoundary><div>Notebook workspace</div></NimiBoundary>)
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
     expect(invoke).not.toHaveBeenCalled()
     expect(screen.getByText('nimi.connect')).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('session-unavailable')
+    await act(async () => {
+      shell.scope = authorized
+      shell.dispatchEvent(new Event('nimi:scope-change'))
+    })
+    expect(screen.getByText('Notebook workspace')).toBeInTheDocument()
+    await act(async () => {
+      shell.scope = null
+      shell.dispatchEvent(new Event('nimi:revoked'))
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
+    expect(screen.queryByText('Notebook workspace')).toBeNull()
+    expect(invoke).toHaveBeenCalledTimes(1)
   })
 })

@@ -61,8 +61,8 @@ vi.mock('@/lib/hooks/use-models', () => ({
   useModelDefaults: vi.fn(),
   useModels: () => ({
     data: [
-      { id: 'model:chat', name: 'chat-model' },
-      { id: 'model:tools', name: 'tools-model' },
+      { id: 'model:chat', type: 'language', name: 'chat-model' },
+      { id: 'model:tools', type: 'language', name: 'tools-model' },
     ],
     isLoading: false,
   }),
@@ -201,6 +201,23 @@ describe('SearchPage', () => {
         }
       },
     )
+  })
+
+  it('submits a linked question just once across renders and uses the next question on navigation', () => {
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams('mode=ask&q=Sources') as ReturnType<typeof useSearchParams>,
+    )
+    const { rerender } = render(<SearchPage />)
+    rerender(<SearchPage />)
+    expect(sendAsk).toHaveBeenCalledTimes(1)
+    expect(sendAsk.mock.calls[0][0]).toBe('Sources')
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams('mode=ask&q=History') as ReturnType<typeof useSearchParams>,
+    )
+    rerender(<SearchPage />)
+    expect(sendAsk).toHaveBeenCalledTimes(2)
+    expect(sendAsk.mock.calls[1][0]).toBe('History')
   })
 
   describe('Ask default models', () => {

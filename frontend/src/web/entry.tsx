@@ -49,7 +49,6 @@ const routeTable: Array<{ pattern: string; load: () => Promise<{ default: Compon
   { pattern: '/podcasts', load: () => import('@/app/(dashboard)/podcasts/page') },
   { pattern: '/transformations', load: () => import('@/app/(dashboard)/transformations/page') },
   { pattern: '/settings', load: () => import('@/app/(dashboard)/settings/page') },
-  { pattern: '/settings/models', load: () => import('@/app/(dashboard)/settings/models/page') },
   { pattern: '/advanced', load: () => import('@/app/(dashboard)/advanced/page') },
 ]
 

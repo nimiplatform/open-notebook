@@ -661,7 +661,7 @@ async def rebuild_embeddings_command(
         EMBEDDING_MODEL = await model_manager.get_embedding_model()
         if not EMBEDDING_MODEL:
             raise ValueError(
-                "No embedding model configured. Please configure one in the Models section."
+                "No embedding model configured. Choose one with the Nimi button on the side."
             )
 
         logger.info(f"Embedding model configured: {EMBEDDING_MODEL}")

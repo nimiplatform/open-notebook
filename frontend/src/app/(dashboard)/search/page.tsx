@@ -18,6 +18,7 @@ import { Search, ChevronDown, AlertCircle, Settings, Save, MessageCircleQuestion
 import { useSearch } from '@/lib/hooks/use-search'
 import { useAsk } from '@/lib/hooks/use-ask'
 import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
+import { useNotebookModel } from '@/lib/hooks/use-notebook-slot'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { StreamingResponse } from '@/components/search/StreamingResponse'
@@ -31,7 +32,7 @@ export default function SearchPage() {
   const searchParams = useSearchParams()
   const urlQuery = searchParams?.get('q') || ''
   const rawMode = searchParams?.get('mode')
-  const urlMode = rawMode === 'search' ? 'search' : 'ask'
+  const urlMode: 'search' | 'ask' = rawMode === 'search' ? 'search' : 'ask'
 
   // Tab state (controlled)
   const [activeTab, setActiveTab] = useState<'ask' | 'search'>(
@@ -80,17 +81,23 @@ export default function SearchPage() {
     return modelNameById.get(id) ?? id
   }
 
-  const hasEmbeddingModel = !!modelDefaults?.default_embedding_model
+  const embedding = useNotebookModel('embed')
+  const writing = useNotebookModel('main')
+  const hasEmbeddingModel = !!modelDefaults?.default_embedding_model &&
+    !embedding.offline && !embedding.unavailable && !embedding.checking
+  const modelChoices = (availableModels?.filter(model => model.type === 'language').length ?? 0) > 1
 
   // Ask runs on the tools model; like the backend, fall back to the chat model when none is set
   const defaultAskModel = modelDefaults?.default_tools_model || modelDefaults?.default_chat_model || ''
+  const canAsk = hasEmbeddingModel && !!defaultAskModel && !writing.unavailable && !writing.checking
+  const vectorUnavailable = searchType === 'vector' && !hasEmbeddingModel
 
   // Track if we've already auto-triggered from URL params
   const hasAutoTriggeredRef = useRef(false)
-  const lastUrlParamsRef = useRef({ q: '', mode: '' })
+  const lastUrlParamsRef = useRef({ q: urlQuery, mode: urlMode })
 
   const handleSearch = useCallback(() => {
-    if (!searchQuery.trim()) return
+    if (!searchQuery.trim() || vectorUnavailable) return
 
     searchMutation.mutate({
       query: searchQuery,
@@ -101,7 +108,7 @@ export default function SearchPage() {
       minimum_score: 0.2,
       ...(scopeNotebookIds.length > 0 ? { notebook_ids: scopeNotebookIds } : {})
     })
-  }, [searchQuery, searchType, searchSources, searchNotes, scopeNotebookIds, searchMutation])
+  }, [searchQuery, searchType, vectorUnavailable, searchSources, searchNotes, scopeNotebookIds, searchMutation])
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -110,7 +117,7 @@ export default function SearchPage() {
   }
 
   const handleAsk = useCallback(() => {
-    if (!askQuestion.trim() || !defaultAskModel) return
+    if (!askQuestion.trim() || !canAsk) return
 
     const models = customModels || {
       strategy: defaultAskModel,
@@ -119,15 +126,16 @@ export default function SearchPage() {
     }
 
     ask.sendAsk(askQuestion, models, { notebookIds: scopeNotebookIds })
-  }, [askQuestion, defaultAskModel, customModels, scopeNotebookIds, ask])
+  }, [askQuestion, canAsk, defaultAskModel, customModels, scopeNotebookIds, ask])
 
   // Auto-trigger search/ask when arriving with URL params
   useEffect(() => {
     // Skip if already triggered or no query
     if (hasAutoTriggeredRef.current || !urlQuery) return
+    if (lastUrlParamsRef.current.q !== urlQuery || lastUrlParamsRef.current.mode !== urlMode) return
 
     // Wait for models to load before triggering ask
-    if (urlMode === 'ask' && modelsLoading) return
+    if (urlMode === 'ask' && (modelsLoading || embedding.checking || writing.checking)) return
 
     if (urlMode === 'search') {
       handleSearch()
@@ -136,7 +144,7 @@ export default function SearchPage() {
       handleAsk()
       hasAutoTriggeredRef.current = true
     }
-  }, [urlQuery, urlMode, modelsLoading, defaultAskModel, handleSearch, handleAsk])
+  }, [urlQuery, urlMode, modelsLoading, defaultAskModel, embedding.checking, writing.checking, handleSearch, handleAsk])
 
   // Handle URL param changes while on page (e.g., from command palette again)
   useEffect(() => {
@@ -205,7 +213,7 @@ export default function SearchPage() {
                     onKeyDown={(e) => {
                       // Submit on Cmd/Ctrl+Enter
                       if (
-                        hasEmbeddingModel &&
+                        canAsk &&
                         (e.metaKey || e.ctrlKey) &&
                         e.key === 'Enter' &&
                         !ask.isStreaming &&
@@ -219,7 +227,7 @@ export default function SearchPage() {
                     rows={3}
                     aria-label={t('common.accessibility.enterQuestion')}
                   />
-                  {hasEmbeddingModel && (
+                  {canAsk && (
                     <p className="text-xs text-muted-foreground">{t('searchPage.pressToSubmit')}</p>
                   )}
                 </div>
@@ -231,15 +239,16 @@ export default function SearchPage() {
                   disabled={ask.isStreaming}
                 />
 
-                {/* Models Display */}
-                {!hasEmbeddingModel ? (
+                {modelsLoading || embedding.checking || writing.checking ? (
+                  <p className="text-sm text-muted-foreground" role="status">{t('common.loading')}</p>
+                ) : !canAsk ? (
                   <div className="flex items-center gap-2 p-3 text-sm text-warn bg-warn-tint rounded-md">
                     <AlertCircle className="h-4 w-4" />
-                    <span>{t('searchPage.noEmbeddingModel')}</span>
+                    <span>{t(hasEmbeddingModel ? 'chat.noChatModel' : 'searchPage.noEmbeddingModel')}</span>
                   </div>
                 ) : (
                   <>
-                    <div className="space-y-2">
+                    {modelChoices && <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Label className="text-xs text-muted-foreground">
                           {customModels ? t('searchPage.usingCustomModels') : t('searchPage.usingDefaultModels')}
@@ -266,7 +275,7 @@ export default function SearchPage() {
                           {t('searchPage.final')}: {resolveModelName(customModels?.finalAnswer || defaultAskModel)}
                         </Badge>
                       </div>
-                    </div>
+                    </div>}
 
                     <div className="flex flex-col sm:flex-row gap-2">
                       <Button
@@ -307,7 +316,7 @@ export default function SearchPage() {
                 />
 
                 {/* Advanced Models Dialog */}
-                <AdvancedModelsDialog
+                {modelChoices && <AdvancedModelsDialog
                   open={showAdvancedModels}
                   onOpenChange={setShowAdvancedModels}
                   defaultModels={{
@@ -316,7 +325,7 @@ export default function SearchPage() {
                     finalAnswer: customModels?.finalAnswer || defaultAskModel
                   }}
                   onSave={setCustomModels}
-                />
+                />}
 
                 {/* Save to Notebooks Dialog */}
                 {ask.finalAnswer && (
@@ -360,7 +369,7 @@ export default function SearchPage() {
                     />
                     <Button
                       onClick={handleSearch}
-                      disabled={searchMutation.isPending || !searchQuery.trim()}
+                      disabled={searchMutation.isPending || vectorUnavailable || !searchQuery.trim()}
                       aria-label={t('common.accessibility.searchKBBtn')}
                       className="w-full sm:w-auto"
                     >

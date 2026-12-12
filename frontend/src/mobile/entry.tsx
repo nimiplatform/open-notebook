@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   createMobileNimiAppSession,
@@ -92,14 +92,15 @@ function IdentityWorkspace({
   scope: NimiAppScope | null
 }) {
   const { t } = useTranslation()
-  const [picker] = useState(() => ({ node: null as HTMLInputElement | null }))
+  const pickerId = useId()
   const [state] = useState(
     () =>
       new NotebookMobileState(identity.signal, intent => {
-        if (!picker.node) throw new Error('NOTEBOOK_FILE_INPUT_UNAVAILABLE')
-        picker.node.accept = intent.accept
-        picker.node.multiple = intent.multiple
-        picker.node.click()
+        const picker = document.getElementById(pickerId)
+        if (!(picker instanceof HTMLInputElement)) throw new Error('NOTEBOOK_FILE_INPUT_UNAVAILABLE')
+        picker.accept = intent.accept
+        picker.multiple = intent.multiple
+        picker.click()
       }),
   )
   const [saved, setSaved] = useState<{ kind: string; name?: string; error?: string }>()
@@ -164,7 +165,7 @@ function IdentityWorkspace({
   return (
     <>
       <input
-        ref={node => { picker.node = node }}
+        id={pickerId}
         hidden
         type="file"
         aria-label={t('sources.uploadFile')}
@@ -247,13 +248,6 @@ function App() {
 
   return (
     <div className="notebook-mobile-shell">
-      <header>
-        <strong>{t('common.appName')}</strong>
-        <div className="flex items-center gap-2">
-          <nimi-model-pill slot-id="main" />
-          <nimi-status-pill variant="pill" align="end" />
-        </div>
-      </header>
       {identity ? (
         <IdentityWorkspace key={identity.viewKey} identity={identity} scope={scope} />
       ) : (

@@ -1,30 +1,8 @@
-The lockfile selects the public SDK, App Shell, Kit and App Tools packages for Electron 45.7.0. Run `pnpm install --frozen-lockfile`, `pnpm check`, and resume the existing Desktop development registration. The full Web UI uses `pnpm dev:web -- --realm local` at its declared HTTPS origin; the Android companion uses the same PC workspace. See [the Nimi guide](README.nimi.md) for source admission, ownership, candidates and actual verification.
+# Open Notebook for Nimi
 
-Engineering checks and real native workspace restoration pass. Official Web login, Home source confirmation, PC reads/writes, byte-exact file transfer, cited local research and reload retention pass. Android also passed system file import/Save, a separate cited local question and reconnect readback. The 390 px Web navigation repair and bounded Android UI checks are recorded in the guide; subsequent layout-only candidates and unrun media/device paths retain their own verification limits. Earlier versioned acceptance below keeps its original scope. App versions and published releases are unchanged.
+Organize sources and notes, check answers against citations, and make a podcast from your research. Start with the [user guide](NIMI_APP.md) or [简体中文](NIMI_APP.zh-CN.md).
 
-[App introduction and usage](NIMI_APP.md)
-
-## Catalog App support for source Runtime — 1.14.5
-
-This release resolves public npm Kit/native **0.19.2** in the frozen lockfile,
-with SDK **0.21.0** and App Tools **0.12.0**. Launch the installed Catalog App
-through Nimi Home in either the supported production environment or the macOS
-source-development environment. The App always loads its own packaged native
-carrier. Source Runtime peer identity and installed-App/session admission remain
-verified; no workspace carrier replacement or trust-check bypass is used.
-
-Catalog AI acceptance passed on macOS arm64 using the actual [1.14.5 Release](https://github.com/nimiplatform/open-notebook/releases/tag/v1.14.5) admitted by [Registry PR #77](https://github.com/nimiplatform/nimi-app-registry/pull/77), downloaded and launched through source Nimi Home. Created a source and notebook, completed embedding and a dense summary, and obtained a source-cited answer containing Runtime Bridge, BLUEBIRD-743 and Kit 0.19.2. Generated a three-segment podcast through Nimi, played it in the App and exported a 241.52-second MP3. Notebook, source and completed episode survived a Home-supervised restart. The generated episode exceeded the requested 90 seconds; generation success does not certify factual accuracy or duration adherence.
-
-Local screenshots and exported results are in `.nimi/local/released-dependencies-20261012/`. Windows interactive acceptance and other unrun AI modalities remain **NOT-VERIFIED**. These results supersede the earlier Catalog limitation; historical results below retain their stated versions.
-
-# Nimi adaptation
-
-This work adapts [lfnovo/open-notebook](https://github.com/lfnovo/open-notebook)
-from commit `3127f14ea9dbb519f0e4ddc64a0742ca644ba6ef` (1.14.0). The upstream
-MIT license and research workflows remain. Current implementation and verification
-are recorded in [the Nimi development guide](README.nimi.md).
-
-The sections below preserve upstream documentation; use the Nimi guide for this adaptation.
+For this edition use the [Nimi development guide](README.nimi.md). The upstream documentation below describes the standalone project, including its own deployment and provider setup.
 
 <a id="readme-top"></a>
 

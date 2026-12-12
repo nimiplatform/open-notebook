@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { render, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 const { waitForNimiShell, bindNotebookWebScope, setNotebookBackend } = vi.hoisted(() => ({
@@ -20,7 +20,10 @@ it('binds the host-injected app-shell scope and mounts workspace children over D
   const scope = { viewKey: 'scope-a', signal: new AbortController().signal, client: {} }
   const fakeShell = {
     scope,
-    snapshot: { identity: { status: 'signed-in', viewKey: 'id-a', user: { accountId: 'acc-a' } } },
+    snapshot: {
+      identity: { status: 'signed-in', viewKey: 'id-a', user: { accountId: 'acc-a' } },
+      webView: { viewKey: 'id-a' },
+    },
     addEventListener: vi.fn((type: string, fn: EventListener) => {
       if (!listeners.has(type)) listeners.set(type, new Set())
       listeners.get(type)!.add(fn)
@@ -32,11 +35,22 @@ it('binds the host-injected app-shell scope and mounts workspace children over D
   waitForNimiShell.mockResolvedValue(fakeShell)
 
   const { NimiWebBoundary } = await import('./NimiWebBoundary')
-  const { container } = render(<StrictMode><NimiWebBoundary><div>Notebook</div></NimiWebBoundary></StrictMode>)
+  const { container } = render(<StrictMode><NimiWebBoundary><div>Notebook<input aria-label="draft" /></div></NimiWebBoundary></StrictMode>)
 
   await waitFor(() => expect(screen.getByText('Notebook')).toBeInTheDocument())
   expect(bindNotebookWebScope).toHaveBeenCalledWith(scope)
   expect(setNotebookBackend).toHaveBeenCalledWith(window.location.origin)
-  expect(container.querySelector('nimi-model-pill')?.getAttribute('slot-id')).toBe('main')
-  expect(container.querySelector('nimi-status-pill')).toBeTruthy()
+  expect(container.querySelector('nimi-model-pill, nimi-status-pill')).toBeNull()
+  fireEvent.change(screen.getByLabelText('draft'), { target: { value: 'Unsaved question' } })
+  const emit = (type: string) => act(() => listeners.get(type)?.forEach(fn => fn(new Event(type))))
+  Object.assign(fakeShell, { scope: null })
+  emit('nimi:scope-change')
+  expect(bindNotebookWebScope).toHaveBeenLastCalledWith(null)
+  expect(screen.getByLabelText('draft')).toHaveValue('Unsaved question')
+  fakeShell.scope = scope
+  emit('nimi:scope-change')
+  expect(screen.getByLabelText('draft')).toHaveValue('Unsaved question')
+  emit('nimi:revoked')
+  expect(screen.queryByLabelText('draft')).toBeNull()
+  expect(setNotebookBackend).toHaveBeenLastCalledWith('')
 })
