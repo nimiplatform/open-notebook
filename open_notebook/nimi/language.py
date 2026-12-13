@@ -21,6 +21,15 @@ def pipe_output(item, *, decode=False):
     return {**item, "carrier": {**carrier, "payload": payload}}
 
 
+def output_metadata(result):
+    return {
+        "nimi_output_version": result["outputVersion"],
+        "nimi_output_items": [
+            pipe_output(item, decode=True) for item in result["outputItems"]
+        ],
+    }
+
+
 def structured_model_format(model_type):
     """An App-owned parser's declared fields define its exact model result."""
 
@@ -66,6 +75,7 @@ class NotebookLanguageModel(BaseChatModel):
                 if role != "assistant":
                     raise ValueError("Only assistant messages carry Nimi model output")
                 row["text"] = ""
+                row["outputVersion"] = message.additional_kwargs.get("nimi_output_version")
                 row["turnItems"] = [
                     {"type": "output", "output": pipe_output(item)} for item in items
                 ]
@@ -90,11 +100,7 @@ class NotebookLanguageModel(BaseChatModel):
         result = await request("research.complete", payload)
         message = AIMessage(
             content=result["text"],
-            additional_kwargs={
-                "nimi_output_items": [
-                    pipe_output(item, decode=True) for item in result["outputItems"]
-                ]
-            },
+            additional_kwargs=output_metadata(result),
         )
         return ChatResult(generations=[ChatGeneration(message=message)])
 
@@ -121,12 +127,7 @@ class NotebookLanguageModel(BaseChatModel):
             yield ChatGenerationChunk(
                 message=AIMessageChunk(
                     content="",
-                    additional_kwargs={
-                        "nimi_output_items": [
-                            pipe_output(item, decode=True)
-                            for item in result["outputItems"]
-                        ]
-                    },
+                    additional_kwargs=output_metadata(result),
                 )
             )
         finally:

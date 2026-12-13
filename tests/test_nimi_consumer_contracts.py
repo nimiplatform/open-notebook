@@ -1,5 +1,5 @@
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, message_chunk_to_message
 from pydantic import BaseModel
 
 from open_notebook.exceptions import ConfigurationError
@@ -24,7 +24,7 @@ def test_second_turn_keeps_ordered_output_without_mixed_display_text():
             HumanMessage(content="First question"),
             AIMessage(
                 content="Cleaned display",
-                additional_kwargs={"nimi_output_items": output},
+                additional_kwargs={"nimi_output_items": output, "nimi_output_version": "v1"},
             ),
             HumanMessage(content="Next question"),
         ]
@@ -32,6 +32,7 @@ def test_second_turn_keeps_ordered_output_without_mixed_display_text():
     assert result["messages"][1] == {
         "role": "assistant",
         "text": "",
+        "outputVersion": "v1",
         "turnItems": [
             {"type": "output", "output": pipe_output(item)} for item in output
         ],
@@ -41,6 +42,32 @@ def test_second_turn_keeps_ordered_output_without_mixed_display_text():
         for item in result["messages"][1]["turnItems"]
     ] == output
     assert result["maxTokens"] is None and result["temperature"] is None
+
+
+@pytest.mark.asyncio
+async def test_output_version_survives_normal_and_streaming_turns(monkeypatch):
+    async def complete(operation, payload, delta=None):
+        assert operation == "research.complete"
+        if delta:
+            delta("Answer")
+        return {
+            "text": "Answer",
+            "outputVersion": "revision-7",
+            "outputItems": [{"type": "text", "text": "Answer"}],
+        }
+
+    monkeypatch.setattr("open_notebook.nimi.language.request", complete)
+    model = NotebookLanguageModel()
+    question = HumanMessage(content="First question")
+    answer = await model.ainvoke([question])
+    chunks = [chunk async for chunk in model.astream([question])]
+    streamed = chunks[0]
+    for chunk in chunks[1:]:
+        streamed += chunk
+    for previous in (answer, message_chunk_to_message(streamed)):
+        row = model._payload([previous, question])["messages"][0]
+        assert row["outputVersion"] == "revision-7"
+        assert row["turnItems"][0]["output"]["text"] == "Answer"
 
 
 def test_explicit_budget_and_schema_are_preserved():

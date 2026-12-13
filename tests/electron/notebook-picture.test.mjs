@@ -111,6 +111,44 @@ test('transcribes audio by uploading an artifact and submitting inputs with the 
   assert.equal(result.text, 'Spoken research summary');
 });
 
+test('notebook follow-ups keep ordered reasoning only for the same main selection', async () => {
+  let revision = 'one';
+  const requests = [];
+  const items = [
+    { type: 'reasoning-continuity', carrier: { kind: 'opaque', version: 1, payload: [0, 255] } },
+    { type: 'text', text: 'Notebook ' }, { type: 'text', text: 'answer' },
+  ];
+  const services = {
+    aiConfig: { get: async ({ slotId }) => {
+      assert.equal(slotId, 'main');
+      return { revision, effectiveSelections: [{ capabilityContract: 'text.generate', state: 'ready' }] };
+    } },
+    ai: { scenario: { execute: async (input, { selection }) => {
+      assert.deepEqual(selection, { slotId: 'main', expectedRevision: revision });
+      requests.push(input.messages);
+      return { output: { type: 'text-generate', finishReason: 'stop', items } };
+    } } },
+  };
+  const run = messages => notebookAI(services, 'research.complete', { messages }, new AbortController().signal, () => {});
+  const question = { role: 'user', text: 'Question' };
+  const first = await run([question]);
+  const history = {
+    role: 'assistant', text: '', outputVersion: first.outputVersion,
+    turnItems: first.outputItems.map(output => ({ type: 'output', output })),
+  };
+  const same = await run([history, question]);
+  assert.equal(first.outputVersion, same.outputVersion);
+  assert.deepEqual(requests[1][0], { role: 'assistant', text: '', turnItems: items.map(output => ({ type: 'output', output })) });
+  revision = 'two';
+  const changed = await run([history, question]);
+  assert.notEqual(changed.outputVersion, first.outputVersion);
+  const visible = { role: 'assistant', text: 'Notebook answer' };
+  assert.deepEqual(requests[2], [visible, question]);
+  await run([{ ...history, outputVersion: null }, question]);
+  assert.deepEqual(requests[3], [visible, question]);
+  assert.equal(history.turnItems[0].output.carrier.payload, 'AP8=');
+});
+
 test('a podcast pins writing and speech separately before the first outline', async () => {
   const signal = new AbortController().signal;
   const revisions = { main: 'one', speech: 'two' };

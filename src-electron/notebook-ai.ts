@@ -31,10 +31,27 @@ async function taskSelection(services: NimiElectronAppBusinessServices, slotId: 
   return { selection, version };
 }
 
-async function confirmedSelection(services: NimiElectronAppBusinessServices, slotId: keyof typeof taskCapabilities, version: unknown, signal: AbortSignal) {
+async function confirmedTask(services: NimiElectronAppBusinessServices, slotId: keyof typeof taskCapabilities, version: unknown, signal: AbortSignal) {
   const current = await taskSelection(services, slotId, signal);
   if (version !== current.version) throw new Error('The model changed during this task. Review the saved work and start a new task.');
-  return current.selection;
+  return current;
+}
+
+type ResearchMessage = NimiLocalAppTextTurnInput['messages'][number] & { outputVersion?: string | null };
+
+function researchHistory(messages: ResearchMessage[], version: string): NimiLocalAppTextTurnInput['messages'] {
+  return messages.map(({ outputVersion, turnItems, ...message }) => {
+    if (!turnItems) return message;
+    // Opaque reasoning is bound to the originating selection. Keep the answer
+    // in the conversation even when that selection can no longer be verified.
+    if (outputVersion !== version) {
+      const text = turnItems.map(item => item.type === 'output' && item.output.type === 'text' ? item.output.text : '').join('');
+      return { ...message, text };
+    }
+    return { ...message, turnItems: turnItems.map(item => item.type === 'output' && item.output.type === 'reasoning-continuity'
+      ? { ...item, output: { ...item.output, carrier: { ...item.output.carrier,
+        payload: continuityPayload(item.output.carrier.payload) } } } : item) };
+  });
 }
 
 // These are private callbacks of the supervised notebook worker. There is no
@@ -97,20 +114,15 @@ export async function notebookAI(
   }
   if (operation === 'research.complete') {
     if (!Array.isArray(data.messages) || data.messages.length > 500) throw new Error('Invalid research messages');
-    const messages = (data.messages as NimiLocalAppTextTurnInput['messages']).map(message => ({ ...message,
-      ...(message.turnItems ? { turnItems: message.turnItems.map(item => item.type === 'output' && item.output.type === 'reasoning-continuity'
-        ? { ...item, output: { ...item.output, carrier: { ...item.output.carrier,
-          payload: continuityPayload(item.output.carrier.payload) } } } : item) } : {}),
-    }));
+    const { selection, version } = 'podcastVersion' in data
+      ? await confirmedTask(services, 'main', data.podcastVersion, signal)
+      : await taskSelection(services, 'main', signal);
     const input: NimiLocalAppTextTurnInput = {
-      messages,
+      messages: researchHistory(data.messages, version),
       ...(data.maxTokens == null ? {} : { maxTokens: Number(data.maxTokens) }),
       ...(data.temperature == null ? {} : { temperature: Number(data.temperature) }),
       ...(data.responseFormat == null ? {} : { responseFormat: data.responseFormat as NimiLocalAppTextTurnInput['responseFormat'] }),
     };
-    const selection = 'podcastVersion' in data
-      ? await confirmedSelection(services, 'main', data.podcastVersion, signal)
-      : { slotId: 'main' };
     const result = await services.ai.scenario.execute({ type: 'text-generate', ...input }, { signal, selection });
     signal.throwIfAborted();
     if (result.output.type !== 'text-generate' || result.output.finishReason !== 'stop') throw new Error('Research response did not complete');
@@ -121,7 +133,7 @@ export async function notebookAI(
     // This workflow uses the formal synchronous model step. Report its final
     // text once; no invented incremental model deltas or mode retry occurs.
     delta(text);
-    return { text, outputItems: outputItems.map(item => item.type === 'reasoning-continuity'
+    return { text, outputVersion: version, outputItems: outputItems.map(item => item.type === 'reasoning-continuity'
       ? { ...item, carrier: { ...item.carrier, payload: Buffer.from(item.carrier.payload).toString('base64') } } : item) };
   }
   if (operation === 'sources.embed') {
@@ -137,12 +149,12 @@ export async function notebookAI(
     return { vectors: result.output.vectors, spaceId: result.output.spaceId };
   }
   let spec: NimiLocalAppScenarioJobSpec;
-  let selection: Awaited<ReturnType<typeof confirmedSelection>>;
+  let selection: Awaited<ReturnType<typeof taskSelection>>['selection'];
   if (operation === 'sources.transcribe') {
     if (typeof data.audio !== 'string' || data.audio.length > 44_800_000) throw new Error('Invalid transcription input');
     const bytes = Buffer.from(data.audio, 'base64');
     if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Transcription clip exceeds 32 MiB');
-    selection = await confirmedSelection(services, 'transcribe', data.version, signal);
+    selection = (await confirmedTask(services, 'transcribe', data.version, signal)).selection;
     const uploaded = await services.ai.artifacts.uploadStream({ body: bytes, signal, mimeType: 'audio/wav' });
     signal.throwIfAborted();
     spec = {
@@ -155,7 +167,7 @@ export async function notebookAI(
     };
   } else if (operation === 'podcast.speak') {
     if (typeof data.text !== 'string' || !data.text.trim() || data.text.length > 32_000) throw new Error('Invalid podcast dialogue');
-    selection = await confirmedSelection(services, 'speech', data.version, signal);
+    selection = (await confirmedTask(services, 'speech', data.version, signal)).selection;
     // Use the configured model's output format. Notebook decodes the returned
     // artifact and owns the final MP3 export after assembling all speakers.
     spec = {
