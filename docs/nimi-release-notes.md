@@ -1,5 +1,6 @@
 # 1.15.3 — Research and narration across devices
 
+- Switch writing models in a notebook chat and continue asking about earlier answers without losing the conversation or its source references.
 - Choose writing, embedding, transcription and narration models in Nimi Center. Pick speakers and voices when preparing a podcast.
 - Keep editing a chat draft during a brief browser disconnection and send it after reconnecting to the notebook on your PC.
 - Includes the Open Notebook 1.16.0 update.
