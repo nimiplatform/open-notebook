@@ -1,3 +1,9 @@
+# 1.15.3 — Research and narration across devices
+
+- Choose writing, embedding, transcription and narration models in Nimi Center. Pick speakers and voices when preparing a podcast.
+- Keep editing a chat draft during a brief browser disconnection and send it after reconnecting to the notebook on your PC.
+- Includes the Open Notebook 1.16.0 update.
+
 # 1.15.2 — Bilingual Storefront, Offline `tiktoken` Cache & Podcast Language Menu Fix
 
 - Adds full bilingual (`en` / `zh`) Nimi App Storefront metadata, introductions (`NIMI_APP.md` and `NIMI_APP.zh.md`), `research-learning` category, highlights, tags, and static 16:9 product cover and gallery media packaged via `app-tools@0.16.0-rc.15` (`storefront-media.zip` distributed separately from `.nimiapp`).

@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
   distDir: process.env.NIMI_NEXT_DIST_DIR || '.next',
   allowedDevOrigins: ['127.0.0.1'],
   outputFileTracingRoot: path.resolve(process.cwd(), '..'),
+  // Next traces Sharp's add-on but can omit the libvips libraries it loads at runtime.
+  outputFileTracingIncludes: {
+    '/*': [
+      '../node_modules/@img/sharp-win32-x64/lib/*.dll',
+      '../node_modules/@img/sharp-libvips-darwin-arm64/lib/*.dylib',
+    ],
+  },
   turbopack: { root: path.resolve(process.cwd(), '..') },
   devIndicators: false,
 }
