@@ -75,7 +75,9 @@ class NotebookLanguageModel(BaseChatModel):
                 if role != "assistant":
                     raise ValueError("Only assistant messages carry Nimi model output")
                 row["text"] = ""
-                row["outputVersion"] = message.additional_kwargs.get("nimi_output_version")
+                row["outputVersion"] = message.additional_kwargs.get(
+                    "nimi_output_version"
+                )
                 row["turnItems"] = [
                     {"type": "output", "output": pipe_output(item)} for item in items
                 ]

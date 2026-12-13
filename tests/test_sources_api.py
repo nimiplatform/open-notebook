@@ -18,7 +18,10 @@ def client():
     return TestClient(app, headers={"X-Notebook-Process": "notebook-test-process"})
 
 
-@pytest.mark.parametrize("stored", ["/Users/research/private/field-notes.pdf", r"C:\Research\uploads\field-notes.pdf"])
+@pytest.mark.parametrize(
+    "stored",
+    ["/Users/research/private/field-notes.pdf", r"C:\Research\uploads\field-notes.pdf"],
+)
 def test_public_source_metadata_shows_filename_without_pc_path(stored):
     from api.models import AssetModel
 

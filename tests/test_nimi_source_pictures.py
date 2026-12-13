@@ -22,6 +22,7 @@ async def test_picture_enters_notebook_research_with_its_prompt(tmp_path, extens
         new=AsyncMock(return_value={"text": "A blue notice."}),
     ) as call:
         result = await extract_notebook_content(file_path=str(source), config=cfg)
+    assert call.await_args is not None
     operation, payload = call.await_args.args
     assert operation == "sources.describePicture"
     assert payload["prompt"] == "Describe the notice."

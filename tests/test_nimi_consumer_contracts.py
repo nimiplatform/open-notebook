@@ -24,7 +24,10 @@ def test_second_turn_keeps_ordered_output_without_mixed_display_text():
             HumanMessage(content="First question"),
             AIMessage(
                 content="Cleaned display",
-                additional_kwargs={"nimi_output_items": output, "nimi_output_version": "v1"},
+                additional_kwargs={
+                    "nimi_output_items": output,
+                    "nimi_output_version": "v1",
+                },
             ),
             HumanMessage(content="Next question"),
         ]

@@ -116,9 +116,7 @@ class ModelManager:
             from open_notebook.nimi.embeddings import NotebookEmbeddings
 
             return NotebookEmbeddings()
-        raise ConfigurationError(
-            "Choose a model with the Nimi button on the side."
-        )
+        raise ConfigurationError("Choose a model with the Nimi button on the side.")
 
     async def get_embedding_model(self, **kwargs):
         return await self.get_model("model:nimi_embedding", **kwargs)

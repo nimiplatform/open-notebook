@@ -40,8 +40,8 @@ async def picture_descriptions(path: str, mime: str, prompt: str) -> str:
         for page in document.pages:
             if page.images or page.curves or page.rects or page.lines:
                 width = max(1, round(2048 * page.width / max(page.width, page.height)))
-                image = page.to_image(width=width).original
-                description = await describe_picture(image, prompt)
+                page_image = page.to_image(width=width).original
+                description = await describe_picture(page_image, prompt)
                 descriptions.append(f"Page {page.page_number}\n{description}")
             page.close()
     return "\n\n".join(descriptions)

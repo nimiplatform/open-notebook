@@ -124,10 +124,12 @@ async def test_transcript_preserves_profile_language_and_speaker_voice(tmp_path)
         ),
         patch(
             "open_notebook.nimi.podcast.request",
-            new=AsyncMock(side_effect=[
-                {"writing": "draft", "speech": "read"},
-                ValueError("speech unavailable"),
-            ]),
+            new=AsyncMock(
+                side_effect=[
+                    {"writing": "draft", "speech": "read"},
+                    ValueError("speech unavailable"),
+                ]
+            ),
         ) as speech,
     ):
         with pytest.raises(ValueError, match="speech unavailable"):
@@ -146,7 +148,12 @@ async def test_transcript_preserves_profile_language_and_speaker_voice(tmp_path)
     assert speech.await_args is not None
     assert speech.await_args.args == (
         "podcast.speak",
-        {"text": "Bonjour.", "voice": "selected-voice", "language": "fr-FR", "version": "read"},
+        {
+            "text": "Bonjour.",
+            "voice": "selected-voice",
+            "language": "fr-FR",
+            "version": "read",
+        },
     )
 
 
@@ -190,7 +197,10 @@ async def test_changed_transcription_stops_worker_retries():
         patch(
             "open_notebook.nimi.media.request",
             new=AsyncMock(
-                side_effect=[{"version": "first"}, ExternalServiceError("model changed")]
+                side_effect=[
+                    {"version": "first"},
+                    ExternalServiceError("model changed"),
+                ]
             ),
         ),
         pytest.raises(IncompleteGenerationError, match="model changed"),
