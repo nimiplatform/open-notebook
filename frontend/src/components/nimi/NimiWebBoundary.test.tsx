@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { act, render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { queryClient } from '@/lib/api/query-client'
 
 const { waitForNimiShell, bindNotebookWebScope, setNotebookBackend } = vi.hoisted(() => ({
   waitForNimiShell: vi.fn(),
@@ -13,16 +14,23 @@ vi.mock('@/lib/hooks/use-translation', () => ({ useTranslation: () => ({ languag
 vi.mock('@/lib/nimi/web-transport', () => ({ bindNotebookWebScope }))
 vi.mock('@/lib/nimi/client', () => ({ setNotebookBackend }))
 
-afterEach(() => { cleanup(); vi.resetAllMocks() })
+afterEach(() => {
+  cleanup()
+  queryClient.clear()
+  vi.resetAllMocks()
+})
 
-it('binds the host-injected app-shell scope and mounts workspace children over DC2 pc-app-tunnel', async () => {
+it('binds the host-injected app-shell scope, retains drafts/citations on transient disconnect, and clears on revocation', async () => {
   const listeners = new Map<string, Set<EventListener>>()
   const scope = { viewKey: 'scope-a', signal: new AbortController().signal, client: {} }
   const fakeShell = {
-    scope,
+    scope: scope as typeof scope | null,
     snapshot: {
       identity: { status: 'signed-in', viewKey: 'id-a', user: { accountId: 'acc-a' } },
-      webView: { viewKey: 'id-a' },
+      runtime: { status: 'connected', scope } as Record<string, unknown>,
+      webView: { viewKey: 'id-a', scope } as { viewKey: string; scope: typeof scope | null } | null,
+      issue: null as { reasonCode: string } | null,
+      pendingRevocation: false,
     },
     addEventListener: vi.fn((type: string, fn: EventListener) => {
       if (!listeners.has(type)) listeners.set(type, new Set())
@@ -33,6 +41,9 @@ it('binds the host-injected app-shell scope and mounts workspace children over D
     }),
   }
   waitForNimiShell.mockResolvedValue(fakeShell)
+  window.history.replaceState(null, '', window.location.pathname + '#/notebooks/nb-42')
+  queryClient.setQueryData(['sources', 'src-1'], { id: 'src-1', citation: '18 egrets at west hide' })
+  const clearSpy = vi.spyOn(queryClient, 'clear')
 
   const { NimiWebBoundary } = await import('./NimiWebBoundary')
   const { container } = render(<StrictMode><NimiWebBoundary><div>Notebook<input aria-label="draft" /></div></NimiWebBoundary></StrictMode>)
@@ -43,14 +54,69 @@ it('binds the host-injected app-shell scope and mounts workspace children over D
   expect(container.querySelector('nimi-model-pill, nimi-status-pill')).toBeNull()
   fireEvent.change(screen.getByLabelText('draft'), { target: { value: 'Unsaved question' } })
   const emit = (type: string) => act(() => listeners.get(type)?.forEach(fn => fn(new Event(type))))
-  Object.assign(fakeShell, { scope: null })
+
+  // Transient disconnect while authorized retains drafts, cached citations, and current notebook hash
+  fakeShell.scope = null
+  fakeShell.snapshot.runtime = { status: 'recovering' }
+  fakeShell.snapshot.webView = { viewKey: 'id-a', scope: null }
+  fakeShell.snapshot.issue = { reasonCode: 'DIRECT_CONNECTION_UNAVAILABLE' }
   emit('nimi:scope-change')
   expect(bindNotebookWebScope).toHaveBeenLastCalledWith(null)
   expect(screen.getByLabelText('draft')).toHaveValue('Unsaved question')
+  expect(queryClient.getQueryData(['sources', 'src-1'])).toEqual({ id: 'src-1', citation: '18 egrets at west hide' })
+  expect(window.location.hash).toBe('#/notebooks/nb-42')
+  expect(clearSpy).not.toHaveBeenCalled()
+
+  // Reconnect resumes same retained view without wiping drafts
   fakeShell.scope = scope
+  fakeShell.snapshot.runtime = { status: 'connected', scope }
+  fakeShell.snapshot.webView = { viewKey: 'id-a', scope }
+  fakeShell.snapshot.issue = null
   emit('nimi:scope-change')
   expect(screen.getByLabelText('draft')).toHaveValue('Unsaved question')
+
+  // Revocation immediately clears cached data, unmounts workspace, and resets hash
   emit('nimi:revoked')
   expect(screen.queryByLabelText('draft')).toBeNull()
   expect(setNotebookBackend).toHaveBeenLastCalledWith('')
+  expect(queryClient.getQueryData(['sources', 'src-1'])).toBeUndefined()
+  expect(window.location.hash).toBe('#/notebooks')
+  clearSpy.mockRestore()
+})
+
+it('clears cached data and unmounts on manual disconnect (non-retained)', async () => {
+  const listeners = new Map<string, Set<EventListener>>()
+  const scope = { viewKey: 'scope-b', signal: new AbortController().signal, client: {} }
+  const fakeShell = {
+    scope: scope as typeof scope | null,
+    snapshot: {
+      identity: { status: 'signed-in', viewKey: 'id-b', user: { accountId: 'acc-b' } },
+      runtime: { status: 'connected', scope } as Record<string, unknown>,
+      webView: { viewKey: 'id-b', scope } as { viewKey: string; scope: typeof scope | null } | null,
+      issue: null,
+      pendingRevocation: false,
+    },
+    addEventListener: vi.fn((type: string, fn: EventListener) => {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      listeners.get(type)!.add(fn)
+    }),
+    removeEventListener: vi.fn((type: string, fn: EventListener) => {
+      listeners.get(type)?.delete(fn)
+    }),
+  }
+  waitForNimiShell.mockResolvedValue(fakeShell)
+  queryClient.setQueryData(['notebooks'], [{ id: 'nb-1' }])
+
+  const { NimiWebBoundary } = await import('./NimiWebBoundary')
+  render(<NimiWebBoundary><div>Notebook<input aria-label="draft" /></div></NimiWebBoundary>)
+  await waitFor(() => expect(screen.getByText('Notebook')).toBeInTheDocument())
+
+  fakeShell.scope = null
+  fakeShell.snapshot.runtime = { status: 'disconnected', reason: 'manual-disconnect' }
+  fakeShell.snapshot.webView = null
+  act(() => listeners.get('nimi:scope-change')?.forEach(fn => fn(new Event('nimi:scope-change'))))
+
+  expect(screen.queryByLabelText('draft')).toBeNull()
+  expect(setNotebookBackend).toHaveBeenLastCalledWith('')
+  expect(queryClient.getQueryData(['notebooks'])).toBeUndefined()
 })

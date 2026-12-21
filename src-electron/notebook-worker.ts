@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
-import { asNimiError } from '@nimiplatform/sdk';
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app';
 import { StringDecoder } from 'node:string_decoder';
 import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
 import { notebookAI } from './notebook-ai.js';
@@ -32,8 +32,7 @@ export class NotebookWorker {
   async start() {
     const signal = this.controller.signal;
     const doc = await this.services.storage.readJson('notebook/workspace.json').catch(error => {
-      const detail = asNimiError(error);
-      if (detail.reasonCode === 'NOT_FOUND' || detail.reasonCode === 'not-found') return { value: null, sizeBytes: 0 };
+      if (isNimiStorageNotFoundError(error)) return { value: null, sizeBytes: 0 };
       throw error;
     });
     signal.throwIfAborted();

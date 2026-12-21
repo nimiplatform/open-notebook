@@ -1,4 +1,3 @@
-import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -6,7 +5,6 @@ import tailwindcss from '@tailwindcss/vite'
 import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite'
 
 const root = import.meta.dirname
-const rootPackage = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version?: string }
 
 export default defineConfig(({ mode }) => {
   const release = mode === 'web-release'
@@ -21,7 +19,6 @@ export default defineConfig(({ mode }) => {
       nimiAppVitePlugin({
         root,
         release,
-        version: rootPackage.version,
         credentialMode: 'same-origin-cookie',
       }),
       react(),

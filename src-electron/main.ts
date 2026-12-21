@@ -61,6 +61,7 @@ let quitCleanupInFlight = false;
 
 async function stopTunnel(): Promise<void> {
   tunnelGeneration += 1;
+  remoteAccessError = '';
   const activeProxy = tunnelProxy;
   const activeForwarder = tunnelForwarder;
   tunnelProxy = null;
@@ -100,6 +101,9 @@ void app.whenReady().then(async () => {
     onSessionReady: () => {
       void startTunnelForSession();
     },
+    // Retire old tunnel, worker, and renderer windows unconditionally for every
+    // Host invalidation (including retryable outages): Kit has already retired
+    // bridge.services and cannot guarantee the next rebind belongs to this account.
     onSessionInvalidated: () => {
       void stopTunnel();
       worker?.stop();
