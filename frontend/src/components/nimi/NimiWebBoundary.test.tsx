@@ -26,11 +26,11 @@ it('binds the host-injected app-shell scope, retains drafts/citations on transie
   const fakeShell = {
     scope: scope as typeof scope | null,
     snapshot: {
-      identity: { status: 'signed-in', viewKey: 'id-a', user: { accountId: 'acc-a' } },
+      identity: { status: 'signed-in', viewKey: 'account-a', user: { accountId: 'acc-a' } },
       runtime: { status: 'connected', scope } as Record<string, unknown>,
-      webView: { viewKey: 'id-a', scope } as { viewKey: string; scope: typeof scope | null } | null,
+      view: { viewKey: 'id-a', scope } as { viewKey: string; scope: typeof scope | null } | null,
       issue: null as { reasonCode: string } | null,
-      pendingRevocation: false,
+      revoked: false,
     },
     addEventListener: vi.fn((type: string, fn: EventListener) => {
       if (!listeners.has(type)) listeners.set(type, new Set())
@@ -58,7 +58,7 @@ it('binds the host-injected app-shell scope, retains drafts/citations on transie
   // Transient disconnect while authorized retains drafts, cached citations, and current notebook hash
   fakeShell.scope = null
   fakeShell.snapshot.runtime = { status: 'recovering' }
-  fakeShell.snapshot.webView = { viewKey: 'id-a', scope: null }
+  fakeShell.snapshot.view = { viewKey: 'id-a', scope: null }
   fakeShell.snapshot.issue = { reasonCode: 'DIRECT_CONNECTION_UNAVAILABLE' }
   emit('nimi:scope-change')
   expect(bindNotebookWebScope).toHaveBeenLastCalledWith(null)
@@ -70,13 +70,15 @@ it('binds the host-injected app-shell scope, retains drafts/citations on transie
   // Reconnect resumes same retained view without wiping drafts
   fakeShell.scope = scope
   fakeShell.snapshot.runtime = { status: 'connected', scope }
-  fakeShell.snapshot.webView = { viewKey: 'id-a', scope }
+  fakeShell.snapshot.view = { viewKey: 'id-a', scope }
   fakeShell.snapshot.issue = null
   emit('nimi:scope-change')
   expect(screen.getByLabelText('draft')).toHaveValue('Unsaved question')
 
   // Revocation immediately clears cached data, unmounts workspace, and resets hash
-  emit('nimi:revoked')
+  fakeShell.snapshot.revoked = true
+  fakeShell.snapshot.view = null
+  emit('nimi:state-change')
   expect(screen.queryByLabelText('draft')).toBeNull()
   expect(setNotebookBackend).toHaveBeenLastCalledWith('')
   expect(queryClient.getQueryData(['sources', 'src-1'])).toBeUndefined()
@@ -92,9 +94,9 @@ it('clears cached data and unmounts on manual disconnect (non-retained)', async 
     snapshot: {
       identity: { status: 'signed-in', viewKey: 'id-b', user: { accountId: 'acc-b' } },
       runtime: { status: 'connected', scope } as Record<string, unknown>,
-      webView: { viewKey: 'id-b', scope } as { viewKey: string; scope: typeof scope | null } | null,
+      view: { viewKey: 'id-b', scope } as { viewKey: string; scope: typeof scope | null } | null,
       issue: null,
-      pendingRevocation: false,
+      revoked: false,
     },
     addEventListener: vi.fn((type: string, fn: EventListener) => {
       if (!listeners.has(type)) listeners.set(type, new Set())
@@ -113,7 +115,7 @@ it('clears cached data and unmounts on manual disconnect (non-retained)', async 
 
   fakeShell.scope = null
   fakeShell.snapshot.runtime = { status: 'disconnected', reason: 'manual-disconnect' }
-  fakeShell.snapshot.webView = null
+  fakeShell.snapshot.view = null
   act(() => listeners.get('nimi:scope-change')?.forEach(fn => fn(new Event('nimi:scope-change'))))
 
   expect(screen.queryByLabelText('draft')).toBeNull()

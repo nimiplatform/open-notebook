@@ -7,15 +7,6 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { WebWorkspaceScope } from './WebWorkspaceScope'
 import { queryClient } from '@/lib/api/query-client'
 
-const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-])
-
 export function NimiWebBoundary({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
   const [failed, setFailed] = useState(false)
@@ -46,22 +37,11 @@ export function NimiWebBoundary({ children }: { children: React.ReactNode }) {
 
         const sync = () => {
           const snap = shell.snapshot
-          const revoked = Boolean(snap?.pendingRevocation)
-            || REVOCATION_REASON_CODES.has(snap?.issue?.reasonCode ?? '')
-            || snap?.identity?.status !== 'signed-in'
-
-          if (revoked) {
+          if (snap.revoked || !snap.view) {
             resetWorkspace()
             return
           }
-
-          const currentScope = shell.scope
-          const stableViewKey = snap.webView?.viewKey ?? (currentScope ? snap.identity.viewKey : null)
-
-          if (!stableViewKey) {
-            resetWorkspace()
-            return
-          }
+          const { scope: currentScope, viewKey: stableViewKey } = snap.view
 
           if (boundViewKey && boundViewKey !== stableViewKey) {
             queryClient.clear()

@@ -59,11 +59,11 @@ function NativeBoundary({ children }: { children: React.ReactNode }) {
       if (signal.aborted) return
       setShell(resolvedShell)
       const sync = () => {
-        if (resolvedShell.snapshot?.pendingRevocation) {
+        if (resolvedShell.snapshot.revoked) {
           setScope(null)
           return
         }
-        const next = resolvedShell.scope
+        const next = resolvedShell.snapshot.view?.scope
         setScope(next && !next.signal.aborted ? next : null)
       }
       resolvedShell.addEventListener('nimi:scope-change', sync, { signal })
@@ -166,14 +166,14 @@ function DesktopWorkspace({
     async function isSessionStillValid(): Promise<boolean> {
       if (scope.signal.aborted) return false
       if (shell) {
-        if (shell.snapshot?.pendingRevocation || shell.scope !== scope) return false
+        if (shell.snapshot.revoked || shell.snapshot.view?.scope !== scope) return false
         if (typeof shell.session?.recheck === 'function') {
           try {
             await shell.session.recheck()
           } catch {
             return false
           }
-          if (scope.signal.aborted || shell.snapshot?.pendingRevocation || shell.scope !== scope) return false
+          if (scope.signal.aborted || shell.snapshot.revoked || shell.snapshot.view?.scope !== scope) return false
           return true
         }
       }
@@ -186,7 +186,7 @@ function DesktopWorkspace({
           return false
         }
       }
-      return !scope.signal.aborted && (!shell || (!shell.snapshot?.pendingRevocation && shell.scope === scope))
+      return !scope.signal.aborted && (!shell || (!shell.snapshot.revoked && shell.snapshot.view?.scope === scope))
     }
 
     // Only the Host sees a worker exit or a closed PC tunnel. Authorization is

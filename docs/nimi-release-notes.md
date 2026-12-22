@@ -1,3 +1,7 @@
+# 1.15.4
+
+- A notebook checks its workspace when the Web page opens, including when a previous session ended while the page was loading.
+
 # 1.15.3 — Research and narration across devices
 
 - Switch writing models in a notebook chat and continue asking about earlier answers without losing the conversation or its source references.

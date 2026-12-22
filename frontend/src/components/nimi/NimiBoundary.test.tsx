@@ -22,7 +22,7 @@ vi.mock('@/lib/nimi/client', () => ({
 type MockScope = { viewKey: string; signal: AbortSignal }
 type MockShell = EventTarget & {
   scope: MockScope | null
-  snapshot?: { pendingRevocation?: boolean }
+  snapshot: { revoked: boolean; view: { viewKey: string; scope: MockScope } | null }
   session?: { recheck: ReturnType<typeof vi.fn> }
 }
 
@@ -36,6 +36,11 @@ describe('Nimi workspace startup', () => {
     scopeController = new AbortController()
     shell = Object.assign(new EventTarget(), {
       scope: { viewKey: 'local', signal: scopeController.signal },
+      snapshot: { revoked: false, view: null },
+    })
+    Object.defineProperty(shell, 'snapshot', {
+      get: () => ({ revoked: false, view: shell.scope && { viewKey: shell.scope.viewKey, scope: shell.scope } }),
+      configurable: true,
     })
     waitForShell.mockResolvedValue(shell)
   })
