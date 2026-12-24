@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [lfnovo/open-notebook](https://github.com/lfnovo/open-notebook)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/open-notebook/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # Open Notebook for Nimi
 
 Organize sources and notes, check answers against citations, and make a podcast from your research. Start with the [user guide](NIMI_APP.md) or [简体中文](NIMI_APP.zh-CN.md).
@@ -160,6 +166,8 @@ Done! Create a notebook, add a source and start chatting. Full walkthrough: [Con
 
 ### 📖 Need Help?
 
+For the Nimi edition, [report issues to Nimi](https://github.com/nimiplatform/open-notebook/issues). The following channels are for the original project.
+
 - **🤖 AI Installation Assistant**: [CustomGPT to help you install](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-open-notebook-installation-assistant)
 - **🆘 Troubleshooting**: [5-minute troubleshooting guide](docs/6-TROUBLESHOOTING/quick-fixes.md)
 - **💬 Community Support**: [Discord Server](https://discord.gg/37XJPXfz2w)
@@ -277,6 +285,9 @@ Explore [GitHub Discussions](https://github.com/lfnovo/open-notebook/discussions
 ## 🤝 Community & Contributing
 
 ### Join the Community
+
+For the Nimi edition, [report issues to Nimi](https://github.com/nimiplatform/open-notebook/issues). The following channels are for the original project.
+
 - 💬 **[Discord Server](https://discord.gg/37XJPXfz2w)** - Get help, share ideas, and connect with other users
 - 𝕏 **[Follow @lfnovo on X](https://x.com/lfnovo)** - Project updates and news from the maintainer
 - 💡 **[GitHub Discussions](https://github.com/lfnovo/open-notebook/discussions)** - Ask questions and shape features, product direction, design, and architecture
@@ -301,6 +312,8 @@ See our [Contributing Guide](CONTRIBUTING.md) for detailed information on how to
 
 Open Notebook is MIT licensed. See the [LICENSE](LICENSE) file for details.
 
+
+For the Nimi edition, [report issues to Nimi](https://github.com/nimiplatform/open-notebook/issues). The following channels are for the original project.
 
 **Community Support**:
 - 💬 [Discord Server](https://discord.gg/37XJPXfz2w) - Get help, share ideas, and connect with users
